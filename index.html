@@ -1,0 +1,413 @@
+<meta name="claude:viewport-fit-sides" content="cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Tracker">
+<meta name="theme-color" content="#0b4a2a">
+<title>Lifestyle Tracker</title>
+<style>
+  :root { --green:#0b4a2a; --light:#eef4f0; --line:#d6e2da; --text:#1d2a22; --muted:#66756b; --warn:#b3261e; }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:-apple-system,system-ui,sans-serif; background:var(--light); color:var(--text); }
+  body::before { content:""; position:fixed; inset:0 0 auto; height:env(safe-area-inset-top, 0px); z-index:10; background:var(--green); }
+  header { background:var(--green); color:#fff; padding:16px max(16px, env(safe-area-inset-right, 0px)) 12px max(16px, env(safe-area-inset-left, 0px)); position:sticky; top:env(safe-area-inset-top, 0px); z-index:5; }
+  header h1 { margin:0; font-size:20px; }
+  header .sub { font-size:13px; opacity:.85; margin-top:2px; }
+  nav { display:flex; gap:6px; margin-top:10px; }
+  nav button { flex:1; padding:8px; border:0; border-radius:8px; background:rgba(255,255,255,.18); color:#fff; font-size:14px; }
+  nav button.on { background:#fff; color:var(--green); font-weight:600; }
+  main { padding-block:12px 40px; padding-left:max(16px, env(safe-area-inset-left, 0px)); padding-right:max(16px, env(safe-area-inset-right, 0px)); max-width:560px; margin:0 auto; }
+  section { background:#fff; border-radius:14px; padding:14px; margin-bottom:12px; box-shadow:0 1px 2px rgba(0,0,0,.05); }
+  h2 { font-size:15px; margin:0 0 10px; color:var(--green); }
+  .row { display:flex; align-items:center; justify-content:space-between; gap:10px; padding:9px 0; border-bottom:1px solid var(--line); }
+  .row:last-child { border-bottom:0; }
+  .row label { font-size:15px; flex:1; }
+  .row small { display:block; color:var(--muted); font-size:12px; }
+  input[type=text], input[type=number], input[type=time] { font-size:16px; padding:8px; border:1px solid var(--line); border-radius:8px; width:100%; }
+  input[type=checkbox] { width:22px; height:22px; accent-color:var(--green); }
+  .btn { background:var(--green); color:#fff; border:0; border-radius:10px; padding:10px 14px; font-size:15px; }
+  .btn.ghost { background:#fff; color:var(--green); border:1px solid var(--green); }
+  .btn.danger { background:#fff; color:var(--warn); border:1px solid var(--warn); }
+  .grid2 { display:grid; grid-template-columns:1fr 1fr; gap:8px; }
+  .bar { height:8px; background:var(--line); border-radius:4px; overflow:hidden; margin-top:4px; }
+  .bar > div { height:100%; background:var(--green); }
+  .bar.over > div { background:var(--warn); }
+  .stat { display:flex; justify-content:space-between; font-size:14px; margin-top:8px; }
+  .meal { display:flex; justify-content:space-between; align-items:center; padding:8px 0; border-bottom:1px solid var(--line); font-size:14px; }
+  .meal:last-child { border-bottom:0; }
+  .tag { font-size:11px; background:#fff3cd; color:#7a5b00; padding:2px 6px; border-radius:6px; margin-left:6px; }
+  .chips { display:flex; flex-wrap:wrap; gap:6px; margin-top:8px; }
+  .chip { border:1px solid var(--green); color:var(--green); background:#fff; border-radius:16px; padding:6px 10px; font-size:13px; }
+  .muted { color:var(--muted); font-size:13px; }
+  .ok { color:var(--green); font-weight:600; }
+  .miss { color:var(--warn); font-weight:600; }
+  .hidden { display:none; }
+  .form { display:grid; gap:8px; margin-top:10px; }
+  .x { background:none; border:0; color:var(--warn); font-size:18px; padding:0 4px; }
+</style>
+<header>
+  <h1>My Tracker</h1>
+  <div class="sub" id="dateLabel"></div>
+  <nav>
+    <button class="on" data-tab="today">Today</button>
+    <button data-tab="goals">Goals</button>
+    <button data-tab="history">History</button>
+    <button data-tab="backup">Backup</button>
+  </nav>
+</header>
+
+<main>
+  <!-- TODAY -->
+  <div id="tab-today">
+    <section>
+      <h2>Sleep</h2>
+      <div class="row">
+        <label>Bedtime (in bed)<small id="bedStatus"></small></label>
+        <input type="time" id="bed" style="width:140px">
+      </div>
+    </section>
+
+    <section>
+      <h2>Habits</h2>
+      <div class="row">
+        <label>Gym / activity session<small>Type below if done</small></label>
+        <input type="checkbox" id="gym">
+      </div>
+      <div class="row hidden" id="gymTypeRow">
+        <input type="text" id="gymType" placeholder="e.g. reformer, spin, badminton">
+      </div>
+      <div class="row">
+        <label>Post-lunch walk<small>Work-from-office days only</small></label>
+        <input type="checkbox" id="walk">
+      </div>
+      <div class="row">
+        <label>No office snacks today<small>Coke Zero counts as a snack</small></label>
+        <input type="checkbox" id="snackFree">
+      </div>
+    </section>
+
+    <section>
+      <h2>Food</h2>
+      <div class="stat"><span>Calories</span><span id="kcalTxt"></span></div>
+      <div class="bar" id="kcalBar"><div></div></div>
+      <div class="stat"><span>Protein</span><span id="proTxt"></span></div>
+      <div class="bar" id="proBar"><div></div></div>
+      <div class="stat"><span>Fibre</span><span id="fibTxt"></span></div>
+      <div class="bar" id="fibBar"><div></div></div>
+      <div class="stat"><span>Added sugar</span><span id="sugTxt"></span></div>
+      <div class="bar" id="sugBar"><div></div></div>
+
+      <div id="meals" style="margin-top:12px"></div>
+
+      <h2 style="margin-top:14px">Quick add</h2>
+      <div class="muted">Tap a saved meal to log it. Tap "+" to add a new one.</div>
+      <div class="chips" id="savedChips"></div>
+
+      <div class="form">
+        <input type="text" id="mName" placeholder="Food name (e.g. chicken rice)" list="estList">
+        <datalist id="estList"></datalist>
+        <div class="grid2">
+          <input type="number" id="mKcal" placeholder="kcal">
+          <input type="number" id="mPro" placeholder="protein g">
+          <input type="number" id="mFib" placeholder="fibre g">
+          <input type="number" id="mSug" placeholder="added sugar g">
+        </div>
+        <label class="muted"><input type="checkbox" id="mEst"> This is an estimate</label>
+        <div class="grid2">
+          <button class="btn" id="addMeal">Log meal</button>
+          <button class="btn ghost" id="saveMeal">Save as quick-add</button>
+        </div>
+      </div>
+    </section>
+
+    <section>
+      <h2>Today's goal check</h2>
+      <div id="goalList"></div>
+    </section>
+  </div>
+
+  <!-- GOALS -->
+  <div id="tab-goals" class="hidden">
+    <section>
+      <h2>Targets</h2>
+      <div class="row"><label>Calories per day (kcal)</label><input type="number" id="tKcal" style="width:110px"></div>
+      <div class="row"><label>Protein per day (g)</label><input type="number" id="tPro" style="width:110px"></div>
+      <div class="row"><label>Fibre per day (g)</label><input type="number" id="tFib" style="width:110px"></div>
+      <div class="row"><label>Added sugar max per day (g)</label><input type="number" id="tSug" style="width:110px"></div>
+      <div class="row"><label>Bedtime (in bed by)</label><input type="time" id="tBed" style="width:140px"></div>
+      <button class="btn" id="saveTargets" style="margin-top:8px">Save targets</button>
+    </section>
+    <section>
+      <h2>Saved quick-add meals</h2>
+      <div id="savedList"></div>
+    </section>
+  </div>
+
+  <!-- HISTORY -->
+  <div id="tab-history" class="hidden">
+    <section>
+      <h2>Last 14 days</h2>
+      <div id="historyList"></div>
+    </section>
+  </div>
+
+  <!-- BACKUP -->
+  <div id="tab-backup" class="hidden">
+    <section>
+      <h2>Backup</h2>
+      <p class="muted">Your data lives on this phone only. iOS can clear web app data after a few weeks without use, so export a backup regularly.</p>
+      <div class="grid2">
+        <button class="btn" id="exportBtn">Export backup</button>
+        <button class="btn ghost" id="importBtn">Import backup</button>
+      </div>
+      <input type="file" id="importFile" accept="application/json" class="hidden" style="margin-top:10px">
+      <p class="muted" id="backupMsg"></p>
+    </section>
+    <section>
+      <h2>Reset</h2>
+      <button class="btn danger" id="resetBtn">Delete all data</button>
+    </section>
+  </div>
+</main>
+
+<script>
+const KEY = 'tracker_v1';
+
+// Built-in estimates (rough, ±30%). Values flagged as estimates when used.
+const EST = [
+  { name:'Chicken rice', kcal:600, pro:25, fib:2, sug:1 },
+  { name:'Laksa', kcal:650, pro:20, fib:4, sug:4 },
+  { name:'Roti prata (plain)', kcal:300, pro:6, fib:1, sug:2 },
+  { name:'Kaya toast', kcal:250, pro:6, fib:2, sug:12 },
+  { name:'Teh (sweet milk tea)', kcal:150, pro:3, fib:0, sug:20 },
+  { name:'Milo', kcal:200, pro:6, fib:0, sug:20 },
+  { name:'Coke Zero', kcal:0, pro:0, fib:0, sug:0 },
+  { name:'Coke (regular can)', kcal:140, pro:0, fib:0, sug:35 },
+  { name:'Fruit (apple/orange)', kcal:70, pro:0, fib:3, sug:12 }
+];
+
+const DEFAULT_SAVED = [
+  { name:'Saladstop bowl (standard)', kcal:508, pro:23.7, fib:5.8, sug:0, est:false },
+  { name:'Poke bowl (no sauce)', kcal:620, pro:33, fib:0, sug:0, est:true },
+  { name:'Whey isolate shake (1 scoop, 400ml)', kcal:120, pro:25, fib:0, sug:1, est:true },
+  { name:'Coke Zero', kcal:0, pro:0, fib:0, sug:0, est:false }
+];
+
+const DEFAULT_TARGETS = { kcal:2000, pro:125, fib:25, sug:25, bed:'23:59' };
+
+let state = load();
+let currentDate = todayStr();
+let activeTab = 'today';
+
+function todayStr(){ const d=new Date(); return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); }
+function load(){
+  try {
+    const s = JSON.parse(localStorage.getItem(KEY));
+    if (s && s.days) return s;
+  } catch(e){}
+  return { days:{}, saved:JSON.parse(JSON.stringify(DEFAULT_SAVED)), targets:JSON.parse(JSON.stringify(DEFAULT_TARGETS)) };
+}
+function save(){ try { localStorage.setItem(KEY, JSON.stringify(state)); } catch(e){ alert('Could not save: '+e.message); } }
+function day(d=currentDate){
+  if (!state.days[d]) state.days[d] = { bed:'', gym:false, gymType:'', walk:false, snackFree:false, meals:[] };
+  return state.days[d];
+}
+function sum(arr, k){ return arr.reduce((a,m)=>a+(Number(m[k])||0),0); }
+function fmt(n){ return Math.round(n*10)/10; }
+function $(id){ return document.getElementById(id); }
+
+// Bedtime check: in bed between 18:00 and 23:59, or exactly 00:00
+function bedOk(t){ if(!t) return null; return (t>='18:00' && t<='23:59') || t==='00:00'; }
+
+function setBar(id, val, target, isMax){
+  const pct = Math.min(100, target ? (val/target)*100 : 0);
+  const bar = $(id);
+  bar.querySelector('div').style.width = pct+'%';
+  bar.classList.toggle('over', isMax ? val>target : false);
+}
+
+function renderToday(){
+  const d = day();
+  $('dateLabel').textContent = new Date(currentDate+'T12:00').toLocaleDateString('en-SG',{weekday:'long',day:'numeric',month:'short'});
+  $('bed').value = d.bed;
+  const bo = bedOk(d.bed);
+  $('bedStatus').innerHTML = bo===null ? '' : (bo ? '<span class="ok">On track</span>' : '<span class="miss">Past midnight</span>');
+  $('gym').checked = d.gym;
+  $('gymType').value = d.gymType;
+  $('gymTypeRow').classList.toggle('hidden', !d.gym);
+  $('walk').checked = d.walk;
+  $('snackFree').checked = d.snackFree;
+
+  const k = sum(d.meals,'kcal'), p = sum(d.meals,'pro'), f = sum(d.meals,'fib'), s = sum(d.meals,'sug');
+  const t = state.targets;
+  $('kcalTxt').textContent = Math.round(k)+' / '+t.kcal+' kcal';
+  $('proTxt').textContent = fmt(p)+' / '+t.pro+' g';
+  $('fibTxt').textContent = fmt(f)+' / '+t.fib+' g';
+  $('sugTxt').textContent = fmt(s)+' / max '+t.sug+' g';
+  setBar('kcalBar', k, t.kcal, true);
+  setBar('proBar', p, t.pro, false);
+  setBar('fibBar', f, t.fib, false);
+  setBar('sugBar', s, t.sug, true);
+
+  const mealsEl = $('meals');
+  mealsEl.innerHTML = d.meals.length ? '' : '<div class="muted">No meals logged yet.</div>';
+  d.meals.forEach((m,i)=>{
+    const row = document.createElement('div'); row.className='meal';
+    row.innerHTML = '<span>'+escapeHtml(m.name)+(m.est?'<span class="tag">est.</span>':'')+'<br><small class="muted">'+Math.round(m.kcal)+' kcal · '+fmt(m.pro)+' g P</small></span><button class="x" aria-label="Remove">✕</button>';
+    row.querySelector('.x').onclick = ()=>{ d.meals.splice(i,1); save(); renderToday(); };
+    mealsEl.appendChild(row);
+  });
+
+  const chips = $('savedChips'); chips.innerHTML='';
+  state.saved.forEach(m=>{
+    const b = document.createElement('button'); b.className='chip';
+    b.textContent = m.name;
+    b.onclick = ()=>{ d.meals.push({name:m.name,kcal:m.kcal,pro:m.pro,fib:m.fib,sug:m.sug,est:m.est}); save(); renderToday(); };
+    chips.appendChild(b);
+  });
+
+  const dl = $('estList'); dl.innerHTML='';
+  EST.forEach(e=>{ const o=document.createElement('option'); o.value=e.name; dl.appendChild(o); });
+
+  renderGoals();
+}
+
+function renderGoals(){
+  const d = day(); const t = state.targets;
+  const k = sum(d.meals,'kcal'), p = sum(d.meals,'pro'), f = sum(d.meals,'fib'), s = sum(d.meals,'sug');
+  const items = [
+    { label:'In bed by midnight', ok: bedOk(d.bed) },
+    { label:'Protein ≥ '+t.pro+' g', ok: p>=t.pro, val: fmt(p)+' g' },
+    { label:'Fibre ≥ '+t.fib+' g', ok: f>=t.fib, val: fmt(f)+' g' },
+    { label:'Added sugar ≤ '+t.sug+' g', ok: d.meals.length ? s<=t.sug : null, val: fmt(s)+' g' },
+    { label:'Calories ≤ '+t.kcal+' kcal', ok: d.meals.length ? k<=t.kcal : null, val: Math.round(k)+' kcal' },
+    { label:'No office snacks', ok: d.snackFree ? true : null },
+    { label:'Gym / activity', ok: d.gym ? true : null },
+    { label:'Post-lunch walk (WFO)', ok: d.walk ? true : null }
+  ];
+  const el = $('goalList'); el.innerHTML='';
+  items.forEach(it=>{
+    const mark = it.ok===true ? '<span class="ok">✓</span>' : it.ok===false ? '<span class="miss">✗</span>' : '<span class="muted">–</span>';
+    const row = document.createElement('div'); row.className='row';
+    row.innerHTML = '<label>'+it.label+(it.val?'<small>'+it.val+'</small>':'')+'</label>'+mark;
+    el.appendChild(row);
+  });
+}
+
+function renderSaved(){
+  const el = $('savedList'); el.innerHTML='';
+  state.saved.forEach((m,i)=>{
+    const row = document.createElement('div'); row.className='row';
+    row.innerHTML = '<label>'+escapeHtml(m.name)+'<small>'+Math.round(m.kcal)+' kcal · '+fmt(m.pro)+' g P · '+fmt(m.fib)+' g fibre · '+fmt(m.sug)+' g added sugar'+(m.est?' · estimate':'')+'</small></label><button class="x">✕</button>';
+    row.querySelector('.x').onclick = ()=>{ state.saved.splice(i,1); save(); renderSaved(); renderToday(); };
+    el.appendChild(row);
+  });
+  $('tKcal').value=state.targets.kcal; $('tPro').value=state.targets.pro;
+  $('tFib').value=state.targets.fib; $('tSug').value=state.targets.sug; $('tBed').value=state.targets.bed;
+}
+
+function renderHistory(){
+  const el = $('historyList'); el.innerHTML='';
+  const dates = Object.keys(state.days).sort().reverse().slice(0,14);
+  if(!dates.length){ el.innerHTML='<div class="muted">No entries yet.</div>'; return; }
+  dates.forEach(ds=>{
+    const d = state.days[ds];
+    const k = sum(d.meals,'kcal'), p = sum(d.meals,'pro'), f = sum(d.meals,'fib');
+    const row = document.createElement('div'); row.className='row';
+    row.innerHTML = '<label>'+ds+'<small>Bed '+(d.bed||'–')+' · Gym '+(d.gym?'✓':'–')+' · Walk '+(d.walk?'✓':'–')+' · '+Math.round(k)+' kcal · '+fmt(p)+' g P · '+fmt(f)+' g fibre</small></label>';
+    el.appendChild(row);
+  });
+}
+
+function escapeHtml(s){ return String(s).replace(/[&<>"']/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+
+// Event wiring
+document.querySelectorAll('nav button').forEach(b=>{
+  b.onclick = ()=>{
+    document.querySelectorAll('nav button').forEach(x=>x.classList.remove('on'));
+    b.classList.add('on');
+    ['today','goals','history','backup'].forEach(t=>$('tab-'+t).classList.toggle('hidden', t!==b.dataset.tab));
+    if(b.dataset.tab==='goals') renderSaved();
+    if(b.dataset.tab==='history') renderHistory();
+    if(b.dataset.tab==='today') renderToday();
+  };
+});
+
+$('bed').onchange = e=>{ day().bed=e.target.value; save(); renderToday(); };
+$('gym').onchange = e=>{ day().gym=e.target.checked; save(); renderToday(); };
+$('gymType').onchange = e=>{ day().gymType=e.target.value; save(); };
+$('walk').onchange = e=>{ day().walk=e.target.checked; save(); renderToday(); };
+$('snackFree').onchange = e=>{ day().snackFree=e.target.checked; save(); renderToday(); };
+
+// Auto-fill calories from built-in table when a known name is typed
+$('mName').oninput = e=>{
+  const hit = EST.find(x=>x.name.toLowerCase()===e.target.value.trim().toLowerCase());
+  if(hit){ $('mKcal').value=hit.kcal; $('mPro').value=hit.pro; $('mFib').value=hit.fib; $('mSug').value=hit.sug; $('mEst').checked=true; }
+};
+
+function readForm(){
+  return {
+    name: $('mName').value.trim(),
+    kcal: Number($('mKcal').value)||0,
+    pro: Number($('mPro').value)||0,
+    fib: Number($('mFib').value)||0,
+    sug: Number($('mSug').value)||0,
+    est: $('mEst').checked
+  };
+}
+function clearForm(){ ['mName','mKcal','mPro','mFib','mSug'].forEach(id=>$(id).value=''); $('mEst').checked=false; }
+
+$('addMeal').onclick = ()=>{
+  const m = readForm();
+  if(!m.name){ alert('Enter a food name.'); return; }
+  day().meals.push(m); save(); clearForm(); renderToday();
+};
+$('saveMeal').onclick = ()=>{
+  const m = readForm();
+  if(!m.name){ alert('Enter a food name first.'); return; }
+  state.saved.push(m); save(); clearForm(); renderToday(); alert('Saved to quick-add.');
+};
+
+$('saveTargets').onclick = ()=>{
+  state.targets = {
+    kcal: Number($('tKcal').value)||state.targets.kcal,
+    pro: Number($('tPro').value)||state.targets.pro,
+    fib: Number($('tFib').value)||state.targets.fib,
+    sug: Number($('tSug').value)||state.targets.sug,
+    bed: $('tBed').value||state.targets.bed
+  };
+  save(); renderToday(); alert('Targets saved.');
+};
+
+// Backup
+$('exportBtn').onclick = ()=>{
+  const blob = new Blob([JSON.stringify(state,null,2)],{type:'application/json'});
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'tracker-backup-'+todayStr()+'.json';
+  document.body.appendChild(a); a.click(); a.remove();
+  $('backupMsg').textContent = 'Backup downloaded. Save it to Files or iCloud Drive.';
+};
+$('importBtn').onclick = ()=> $('importFile').click();
+$('importFile').onchange = e=>{
+  const f = e.target.files[0]; if(!f) return;
+  const r = new FileReader();
+  r.onload = ()=>{
+    try {
+      const s = JSON.parse(r.result);
+      if(!s.days) throw new Error('Not a tracker backup');
+      if(!confirm('Replace all current data with this backup?')) return;
+      state = s; save(); renderToday(); $('backupMsg').textContent='Backup restored.';
+    } catch(err){ $('backupMsg').textContent='Import failed: '+err.message; }
+  };
+  r.readAsText(f);
+};
+$('resetBtn').onclick = ()=>{
+  if(confirm('Delete ALL data? Export a backup first.')){ localStorage.removeItem(KEY); state=load(); save(); renderToday(); }
+};
+
+// Roll over to a new day if the app stays open past midnight
+setInterval(()=>{ const t=todayStr(); if(t!==currentDate){ currentDate=t; renderToday(); } }, 60000);
+
+save();
+renderToday();
+</script>
