@@ -24,6 +24,8 @@
   .seg button.on { background:var(--green); color:#fff; }
   main { padding-block:12px 40px; padding-left:max(16px, env(safe-area-inset-left, 0px)); padding-right:max(16px, env(safe-area-inset-right, 0px)); max-width:600px; margin:0 auto; }
   section { background:#fff; border-radius:14px; padding:14px; margin-bottom:12px; box-shadow:0 1px 2px rgba(0,0,0,.05); }
+  .card { background:#fff; border:1px solid var(--line); border-left:4px solid; border-radius:14px; padding:12px 14px; margin:0 0 10px; box-shadow:0 1px 2px rgba(0,0,0,.04); }
+  .dsum .grp.card { border-top:1px solid var(--line); }
   h2 { font-size:15px; margin:0 0 10px; color:var(--green); }
   h3 { font-size:14px; margin:14px 0 8px; color:var(--green); }
   .sec-sleep { border-left:4px solid #0a84ff; } .sec-sleep h2, .sec-sleep h3 { color:#0a84ff; }
@@ -199,6 +201,11 @@
       </div>
       <div class="muted" id="dayName" style="margin-top:6px"></div>
     </section>
+    <div class="locrow" style="display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:0 0 12px">
+      <button class="qbtn locbtn" data-loc="office">Office</button>
+      <button class="qbtn locbtn" data-loc="home">Home / Weekend</button>
+      <button class="qbtn locbtn" data-loc="vacation">Vacation</button>
+    </div>
 
     <section class="sec-sleep">
       <h2>Sleep</h2>
@@ -229,11 +236,7 @@
       </div>
       <div class="row">
         <label>Post-lunch walk<small>Counts on office days</small></label>
-        <div style="display:flex;gap:6px;align-items:center">
-          <button class="qbtn locbtn" data-loc="office" style="padding:5px 8px;font-size:12px">Office</button>
-          <button class="qbtn locbtn" data-loc="home" style="padding:5px 8px;font-size:12px">Home</button>
-          <input type="checkbox" id="walk">
-        </div>
+        <input type="checkbox" id="walk">
       </div>
       <div class="row">
         <label>No snack<small>Office days only · Coke Zero counts</small></label>
@@ -318,7 +321,7 @@
     </section>
     <section>
       <h2>App</h2>
-      <p class="muted"><b>Version 35.</b> After an upload, if the app still shows an older number, tap Reload latest version.</p>
+      <p class="muted"><b>Version 45.</b> After an upload, if the app still shows an older number, tap Reload latest version.</p>
       <button class="btn ghost" id="reloadBtn" style="width:100%">Reload latest version</button>
     </section>
     <section>
@@ -458,16 +461,24 @@ function bedOk(t,date){ if(!t) return false; const m=bedMinutes(t); return m>=18
 function touched(d){ return !!(d.bed || d.gym || d.walk || d.snackFree || d.meals.length); }
 
 // true = met, false = missed, null = not evaluated
+const NOT_COUNTED=['home','vacation','weekend'];
+// the place of a day: what was chosen, or Weekend pre-selected on Saturday and Sunday
+function locOf(d){
+  if(d.location) return d.location;
+  const wd=new Date(dayDate(d)+'T12:00:00').getDay();
+  return (wd===0||wd===6) ? 'weekend' : '';
+}
+const LOC_LABEL={office:'Office',home:'Home',vacation:'Vacation',weekend:'Weekend'};
 function evalGoal(d,id){
   if(!touched(d)) return null;
   const t=targetsFor(dayDate(d)), m=d.meals;
   switch(id){
     case 'bed': return bedOk(d.bed, dayDate(d));
     case 'gym': return !!d.gym;
-    case 'walk': return d.location==='home' ? null : !!d.walk;
+    case 'walk': return NOT_COUNTED.includes(locOf(d)) ? null : !!d.walk;
     case 'steps': return d.steps ? d.steps>=t.steps : null;
     case 'sleep': { const h=sleepHours(d); return h===null ? null : h>=t.sleep; }
-    case 'snack': return d.location==='home' ? null : !!d.snackFree;
+    case 'snack': return NOT_COUNTED.includes(locOf(d)) ? null : !!d.snackFree;
     case 'pro': return m.length ? sum(m,'pro')>=t.pro : null;
     case 'fib': return m.length ? sum(m,'fib')>=t.fib : null;
     case 'sug': return m.length ? sum(m,'sug')<=t.sug : null;
@@ -510,7 +521,7 @@ function renderEntry(){
   $('sleepStatus').innerHTML = sh===null ? '<span class="muted">Needs bedtime the day before + wake-up</span>' : (sh>=targetsFor(dayDate(d)).sleep?'<span class="ok">'+fmtHours(sh)+'</span>':'<span class="miss">'+fmtHours(sh)+'</span>');
   $('bedStatus').innerHTML = d.bed ? (bedOk(d.bed,dayDate(d))?'<span class="ok">On track</span>':'<span class="miss">After target</span>') : '<span class="muted">Not logged</span>';
   $('walk').checked=!!d.walk;
-  document.querySelectorAll('.locbtn').forEach(b=>b.classList.toggle('on', d.location===b.dataset.loc));
+  document.querySelectorAll('.locbtn').forEach(b=>b.classList.toggle('on', b.dataset.loc==='home' ? (locOf(d)==='home'||locOf(d)==='weekend') : locOf(d)===b.dataset.loc));
   $('steps').value = d.steps || '';
   $('snackFree').checked=!!d.snackFree;
   document.querySelectorAll('.gbtn').forEach(b=>b.classList.toggle('on', !!d.gym && d.gymType===b.dataset.g));
@@ -573,37 +584,79 @@ function renderSummary(d){
   const logged=all.filter(r=>r.v!==null);
   const hit=logged.filter(r=>r.v).length;
   const k=sum(d.meals,'kcal'), p=sum(d.meals,'pro'), f=sum(d.meals,'fib'), s=sum(d.meals,'sug');
-  const tl=(label,val,target,isMax,unit)=>{
+  const svgMark=(kind,col)=>{
+    const paths={ check:'<path d="M3 8.5l3.2 3.2L13 4.8"/>', cross:'<path d="M4 4l8 8M12 4l-8 8"/>', dash:'<path d="M4 8h8"/>' };
+    return '<svg viewBox="0 0 16 16" width="18" height="18" aria-hidden="true" style="display:inline-block;vertical-align:middle;flex:none" fill="none" stroke="'+col+'" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">'+paths[kind]+'</svg>';
+  };
+  const workIcon=d=>{
+    const loc = locOf(d);
+    const stroke='fill="none" stroke="#1d2a22" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"';
+    const house='<svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true" '+stroke+'><path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/><path d="M10 20v-5h4v5"/></svg>';
+    const bag='<svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true" '+stroke+'><rect x="3" y="7" width="18" height="13" rx="2"/><path d="M9 7V5h6v2"/><path d="M3 12h18"/></svg>';
+    const mountain='<svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true" '+stroke+'><circle cx="17" cy="6" r="2.5"/><path d="M2 20l6-9 4 5 3-3 7 7H2z"/></svg>';
+    const wrap=(svg,tag)=>'<div style="margin-left:auto;text-align:center;align-self:center">'+svg+(tag?'<div class="muted" style="font-size:11px;font-weight:700;margin-top:2px">'+tag+'</div>':'')+'</div>';
+    if(loc==='office') return wrap(bag,'WFO');
+    if(loc==='home') return wrap(house,'WFH');
+    if(loc==='vacation') return wrap(mountain,'Vacation');
+    if(loc==='weekend') return wrap(house,'');
+    return '';
+  };
+  const markOf=(v,col)=> '<span style="display:inline-block;width:20px;vertical-align:middle">'+ (v===true ? svgMark('check',col) : v===false ? svgMark('cross',col) : svgMark('dash','#8e8e93')) +'</span>';
+  const tl=(label,val,target,isMax,unit,col,goalId)=>{
     const pct=Math.min(100,(val/target)*100);
     const over=isMax && val>target;
-    return '<div class="r"><span>'+label+'</span><span>'+fmt(val)+' / '+(isMax?'max ':'')+target+' '+unit+'</span></div>'+
-           '<div class="tr'+(over?' over':'')+'"><div style="width:'+pct+'%"></div></div>';
+    const mk = goalId ? markOf(evalGoal(d,goalId),col)+' ' : '';
+    return '<div class="r"><span>'+mk+label+'</span><span>'+fmt(val)+' / '+(isMax?'max ':'')+target+' '+unit+'</span></div>'+
+           '<div class="tr'+(over?' over':'')+'"><div style="width:'+pct+'%;background:'+(col||'var(--green)')+'"></div></div>';
   };
   const GROUPS=[
     { name:'Sleep', col:'#0a84ff', ids:['bed'], icon:'<svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" fill="currentColor"><path d="M10 2a6 6 0 1 0 4 10A5 5 0 0 1 10 2z"/></svg>' },
     { name:'Sport', col:'#8e3bd6', ids:['gym','walk'], icon:'<svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" fill="currentColor"><rect x="1" y="6" width="3" height="4" rx="1"/><rect x="12" y="6" width="3" height="4" rx="1"/><rect x="4" y="7" width="8" height="2"/></svg>' },
     { name:'Food', col:'#0b7a70', ids:['pro','fib','sug','kcal','snack'], totals:true, icon:'<svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" fill="currentColor"><path d="M3 13C3 6 8 3 13 3c0 5-3 10-10 10z"/></svg>' }
   ];
+  const sh=sleepHours(d);
+  const tile=(label,val,sub,col)=>'<div style="flex:1;min-width:0;border:1px solid var(--line);border-radius:12px;padding:10px 6px;text-align:center">'+
+      '<div class="muted" style="font-size:12px">'+label+'</div>'+
+      '<div style="font-size:20px;font-weight:700;color:'+col+'">'+val+'</div>'+
+      '<div class="muted" style="font-size:11px">'+sub+'</div></div>';
+  const tiles='<div style="display:flex;gap:8px;margin:12px 0">'+
+    tile('Sleep', sh===null?'–':fmtHours(sh), 'target '+t.sleep+' h', '#0a84ff')+
+    tile('Steps', d.steps?Number(d.steps).toLocaleString('en-SG'):'–', 'target '+Number(t.steps).toLocaleString('en-SG'), '#8e3bd6')+
+    tile('Location', d.location==='office'?'Office':d.location==='home'?'Home':'–', d.location ? (d.location==='office'?'walk & snack count':'walk & snack not counted') : 'not set', '#0b7a70')+
+    '</div>';
+  const metricsFor = G => {
+    const bv=evalGoal(d,'bed');
+    const bmark = markOf(bv,'#0a84ff')+' ';
+    if(G.name==='Sleep') return '<div class="dtl">'+tl('Sleep duration', sh===null?0:sh, t.sleep, false, 'h', '#0a84ff', 'sleep')+
+      '<div class="r"><span>'+bmark+'In bed '+(d.bed||'–')+'</span><span></span></div>'+
+      '<div class="r"><span>Woke up '+(d.wake||'–')+'</span><span></span></div></div>';
+    if(G.name==='Sport') return '<div class="dtl">'+tl('Steps', d.steps||0, t.steps, false, 'steps', '#8e3bd6', 'steps')+
+      '<div class="r"><span>'+markOf(evalGoal(d,'gym'),'#8e3bd6')+' Gym'+(d.gymType?' · '+escapeHtml(cap(d.gymType)):'')+'</span><span></span></div>'+
+      '</div>';
+    return '';
+  };
   const groupHtml=GROUPS.map(G=>{
     const rs=G.ids.map(id=>all.find(r=>r.g.id===id));
-    const rows=rs.filter(r=>!(G.totals && NUT.includes(r.g.id))).map(r=>{
-      const mark = r.v===true ? '<span class="tk" style="color:'+G.col+'">✓</span>' : r.v===false ? '<span class="tk" style="color:'+G.col+'">✗</span>' : '<span class="tk" style="color:#8e8e93">–</span>';
+    const rows=rs.filter(r=>!(G.totals && NUT.includes(r.g.id)) && !(G.name==='Sleep' && r.g.id==='bed') && !(G.name==='Sport' && r.g.id==='gym')).map(r=>{
+      const bold='font-weight:900;font-size:18px;line-height:1;';
+      const vv=(r.g.id==='walk'||r.g.id==='snack') ? (touched(d) ? (r.g.id==='walk'?!!d.walk:!!d.snackFree) : null) : r.v;
+      const mark = '<span class="tk" style="display:inline-block;width:20px;vertical-align:middle">'+(vv===true ? svgMark('check',G.col) : vv===false ? svgMark('cross',G.col) : svgMark('dash','#8e8e93'))+'</span>';
       return '<div>'+mark+'<span>'+r.g.label+'</span></div>';
     }).join('');
     const lg=rs.filter(r=>r.v!==null);
     const count = lg.length ? lg.filter(r=>r.v).length+' of '+lg.length : 'not logged';
     let extra='';
     if(G.totals) extra='<div class="dtl">'+
-        tl('Calories',k,t.kcal,true,'kcal')+tl('Protein',p,t.pro,false,'g')+tl('Fibre',f,t.fib,false,'g')+tl('Added sugar',s,t.sug,true,'g')+'</div>';
-    if(G.name==='Sleep') extra='<div class="dtl"><div class="r"><span>Asleep by</span><span>'+(d.bed||'–')+'</span></div></div>';
-    return '<div class="grp"><div class="gh" style="color:'+G.col+'"><span class="gname">'+G.icon+'<span>'+G.name+'</span></span><span>'+count+'</span></div>'+
-           '<div class="dgl">'+rows+'</div>'+extra+'</div>';
+        tl('Calories',k,t.kcal,true,'kcal','#0b7a70','kcal')+tl('Protein',p,t.pro,false,'g','#0b7a70','pro')+tl('Fibre',f,t.fib,false,'g','#0b7a70','fib')+tl('Added sugar',s,t.sug,true,'g','#0b7a70','sug')+'</div>';
+    return '<div class="grp card" style="border-left-color:'+G.col+'"><div class="gh" style="color:'+G.col+'"><span class="gname">'+G.icon+'<span>'+G.name+'</span></span><span>'+count+'</span></div>'+
+           metricsFor(G)+'<div class="dgl">'+rows+'</div>'+extra+'</div>';
   }).join('');
   $('sumBody').innerHTML =
     '<div class="dsum">'+
       '<div class="big"><div class="bigring">'+ringSvg(ringFractions(d))+'</div>'+
         '<div><div class="k">Goals hit</div><div class="t">'+(logged.length?hit+' of '+logged.length:'–')+'</div>'+
-        '<div class="k">'+(logged.length?'Day completed':'Nothing logged')+'</div></div></div>'+
+        '<div class="k">'+(logged.length?'Day completed':'Nothing logged')+'</div></div>'+
+        workIcon(d)+'</div>'+
       groupHtml+
     '</div>';
   el.classList.remove('hidden');
@@ -663,8 +716,8 @@ function activityHtml(){
   const dates=lastDates(N);
   const data=dates.map(dayData);
   const sessions=dates.filter((s,i)=>data[i].gym);
-  const walkDays=data.filter(d=>d.walk && d.location!=='home').length;
-  const officeLogged=data.filter(d=>touched(d) && d.location!=='home').length;
+  const walkDays=data.filter(d=>d.walk && !NOT_COUNTED.includes(locOf(d))).length;
+  const officeLogged=data.filter(d=>touched(d) && !NOT_COUNTED.includes(locOf(d))).length;
   const logged=data.filter(touched).length;
   const cats=[{k:'reformer',c:'#8e3bd6'},{k:'spin',c:'#bf5af2'},{k:'badminton',c:'#d6a7ff'},{k:'other',c:'#b9a3d6'}];
   const types={};
@@ -769,7 +822,7 @@ function workHtml(){
   const dates=lastDates(linePeriod);
   const data=dates.map(dayData);
   const stat=k=>{
-    const ds=data.filter(d=>d.location===k), n=ds.length;
+    const ds=data.filter(d=>k==='home' ? (locOf(d)==='home'||locOf(d)==='weekend') : locOf(d)===k), n=ds.length;
     const pct=c=> n ? Math.round(c/n*100)+'%' : '–';
     const steps=ds.map(d=>d.steps||0).filter(x=>x>0);
     const prot=ds.filter(d=>d.meals.length).map(d=>sum(d.meals,'pro'));
@@ -838,7 +891,7 @@ function nutriHtml(){
   const series=defs.map(df=>({
     ...df,
     vals: data.map(d=>{
-      if(df.id==='snack') return (touched(d) && d.location!=='home') ? (d.snackFree?0:100) : null;
+      if(df.id==='snack') return (touched(d) && !NOT_COUNTED.includes(locOf(d))) ? (d.snackFree?0:100) : null;
       const i=nutInfo(d,df.id); return i.logged ? Math.round(i.pct) : null;
     })
   }));
@@ -867,7 +920,7 @@ function bindCalendar(){
 // ----- Ring calendar (Dashboard default) -----
 function ringFractions(d){
   if(!touched(d)) return {a:0,n:0,s:0};
-  const a = d.location==='home' ? (d.gym?1:0) : ((d.gym?1:0)+(d.walk?1:0))/2;
+  const a = NOT_COUNTED.includes(locOf(d)) ? (d.gym?1:0) : ((d.gym?1:0)+(d.walk?1:0))/2;
   const nut=['pro','fib','sug','kcal'].map(id=>evalGoal(d,id)).filter(v=>v!==null);
   const n = nut.length ? nut.filter(v=>v).length/nut.length : 0;
   const s = bedOk(d.bed,dayDate(d)) ? 1 : 0;
@@ -893,7 +946,7 @@ function filterDot(d){
   const v=evalGoal(d,calFilter);
   if(v===null) return '<span class="fdot"></span>';
   const c=GOAL_COLOR[calFilter] || '#fff';
-  return '<span class="fdot" style="color:'+c+'">'+(v?'✓':'✗')+'</span>';
+  return '<span class="fdot" style="color:'+(v?c:'#8e8e93')+'">'+(v?'✓':'✗')+'</span>';
 }
 function ringsHtml(){
   const [y,m]=calMonth.split('-').map(Number);
