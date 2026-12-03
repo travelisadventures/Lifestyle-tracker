@@ -214,6 +214,10 @@
         <input type="text" id="gymOther" placeholder="Other activity (type it)">
       </div>
       <div class="row" style="margin-top:6px">
+        <label>Steps<small>From the Health app on your phone</small></label>
+        <input type="number" id="steps" inputmode="numeric" placeholder="e.g. 8000" style="width:120px">
+      </div>
+      <div class="row">
         <label>Post-lunch walk<small>Work-from-office days</small></label>
         <input type="checkbox" id="walk">
       </div>
@@ -301,7 +305,7 @@
     </section>
     <section>
       <h2>App</h2>
-      <p class="muted"><b>Version 6.</b> After an upload, if the app still shows an older number, tap Reload latest version.</p>
+      <p class="muted"><b>Version 9.</b> After an upload, if the app still shows an older number, tap Reload latest version.</p>
       <button class="btn ghost" id="reloadBtn" style="width:100%">Reload latest version</button>
     </section>
     <section>
@@ -466,6 +470,7 @@ function renderEntry(){
   $('bed').value=d.bed;
   $('bedStatus').innerHTML = d.bed ? (bedOk(d.bed)?'<span class="ok">On track</span>':'<span class="miss">After midnight</span>') : '<span class="muted">Not logged</span>';
   $('walk').checked=!!d.walk;
+  $('steps').value = d.steps || '';
   $('snackFree').checked=!!d.snackFree;
   document.querySelectorAll('.gbtn').forEach(b=>b.classList.toggle('on', !!d.gym && d.gymType===b.dataset.g));
   $('gymOther').value = (d.gym && !PRESETS.includes(d.gymType)) ? d.gymType : '';
@@ -657,6 +662,8 @@ function activityHtml(){
   const avgGap=gaps.length ? gaps.reduce((x,y)=>x+y,0)/gaps.length : null;
   const sinceLast=idx.length ? (N-1-idx[idx.length-1]) : null;
 
+  const stepVals=data.map(d=>d.steps||0).filter(x=>x>0);
+  const stepAvg=stepVals.length ? Math.round(stepVals.reduce((x,y)=>x+y,0)/stepVals.length).toLocaleString('en-SG') : '–';
   return '<section><h2>Sessions per week, last 8 weeks</h2>'+chart+
     '<div class="muted" style="margin:6px 0 4px">Dashed purple line = target of 4 per week.</div>'+
     '<div class="lgs">'+legend+'</div></section>'+
@@ -665,6 +672,7 @@ function activityHtml(){
       '<div><span>Average days between sessions</span><b>'+(avgGap===null?'–':avgGap.toFixed(1))+'</b></div>'+
       '<div><span>Longest gap</span><b>'+(longest===null?'–':longest+' days')+'</b></div>'+
       '<div><span>Days since last session</span><b>'+(sinceLast===null?'none in window':sinceLast+' days')+'</b></div>'+
+      '<div><span>Average steps per day</span><b>'+stepAvg+'</b></div>'+
       '<div><span>Post-lunch walks</span><b>'+walkDays+' of '+logged+' logged days</b></div>'+
     '</div></section>';
 }
@@ -672,7 +680,7 @@ function activityHtml(){
 
 let linePeriod = 7;
 function lastDates(n){ const t=todayStr(); const out=[]; for(let i=n-1;i>=0;i--) out.push(addDays(t,-i)); return out; }
-function bedMinutes(t){ if(!t) return null; const [h,m]=t.split(':').map(Number); if(h>=12 && h<20) return null; return (h<12?h+24:h)*60+m; }
+function bedMinutes(t){ if(!t) return null; const [h,m]=t.split(':').map(Number); return (h<12?h+24:h)*60+m; }
 function meanOf(a){ const v=a.filter(x=>x!==null); return v.length ? v.reduce((p,c)=>p+c,0)/v.length : null; }
 function sdOf(a){ const v=a.filter(x=>x!==null); if(v.length<2) return null; const m=meanOf(v); return Math.sqrt(v.reduce((p,c)=>p+(c-m)*(c-m),0)/v.length); }
 function hhmm(min){ const m=Math.round(min); const h=Math.floor(m/60)%24; return pad2(h)+':'+pad2(m%60); }
@@ -834,10 +842,10 @@ function renderSettings(){
       const f=document.createElement('div'); f.className='form'; f.style.marginBottom='12px';
       f.innerHTML='<input type="text" id="svName" value="'+escapeHtml(m.name)+'">'+
         '<div class="grid2">'+
-          '<input type="number" id="svKcal" placeholder="kcal" value="'+m.kcal+'">'+
-          '<input type="number" id="svPro" placeholder="protein g" value="'+m.pro+'">'+
-          '<input type="number" id="svFib" placeholder="fibre g" value="'+m.fib+'">'+
-          '<input type="number" id="svSug" placeholder="added sugar g" value="'+m.sug+'">'+
+          '<label class="muted">Calories (kcal)<input type="number" id="svKcal" value="'+m.kcal+'"></label>'+
+          '<label class="muted">Protein (g)<input type="number" id="svPro" value="'+m.pro+'"></label>'+
+          '<label class="muted">Fibre (g)<input type="number" id="svFib" value="'+m.fib+'"></label>'+
+          '<label class="muted">Added sugar (g)<input type="number" id="svSug" value="'+m.sug+'"></label>'+
         '</div>'+
         '<div class="grid2"><button class="btn" id="svSave">Save changes</button><button class="btn ghost" id="svCancel">Cancel</button></div>';
       el.appendChild(f);
@@ -887,6 +895,7 @@ $('doneBtn').onclick=()=>{
 $('undoBtn').onclick=()=>{ const d=day(currentDate); d.done=false; window.__editing=false; save(); render(); };
 $('bed').onchange=e=>{ day(currentDate).bed=e.target.value; save(); render(); };
 $('walk').onchange=e=>{ day(currentDate).walk=e.target.checked; save(); render(); };
+$('steps').onchange=e=>{ day(currentDate).steps=Number(e.target.value)||0; save(); render(); };
 $('snackFree').onchange=e=>{ day(currentDate).snackFree=e.target.checked; save(); render(); };
 
 document.querySelectorAll('.gbtn').forEach(b=>b.onclick=()=>{
