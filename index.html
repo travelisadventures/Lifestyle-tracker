@@ -176,6 +176,9 @@
 <main>
   <!-- ENTRY -->
   <div id="vEntry">
+    <div id="backupBanner" class="hidden" style="background:#fff3cd;color:#7a5b00;border-radius:12px;padding:10px 12px;margin-bottom:12px;font-size:14px;display:flex;justify-content:space-between;align-items:center;gap:8px">
+      <span>No backup in 7+ days.</span><button class="btn ghost small" id="bannerBtn">Backup</button>
+    </div>
     <section>
       <div class="hrow2" style="margin-bottom:8px"><strong style="font-size:14px;color:var(--green)">Last 14 days</strong><span class="muted" id="stripNote"></span></div>
       <div class="strip" id="strip"></div>
@@ -231,12 +234,11 @@
         <input type="text" id="fName" placeholder="Food (e.g. chicken rice)" list="estList" autocomplete="off">
         <datalist id="estList"></datalist>
         <div class="grid2">
-          <input type="number" id="fKcal" placeholder="kcal (blank = estimate)">
+          <input type="number" id="fKcal" placeholder="kcal (blank = estimated)">
           <input type="number" id="fPro" placeholder="protein g">
           <input type="number" id="fFib" placeholder="fibre g">
           <input type="number" id="fSug" placeholder="added sugar g">
         </div>
-        <label class="muted"><input type="checkbox" id="fEst"> Estimate</label>
         <div class="grid2">
           <button class="btn" id="logMeal">Log meal</button>
           <button class="btn ghost" id="saveMeal">Save as quick-add</button>
@@ -264,10 +266,6 @@
       <button data-d="activity">Activity</button>
       <button data-d="nutrition">Nutrition</button>
       <button data-d="sleep">Sleep</button>
-    </div>
-    <div class="seg hidden" id="periodSeg">
-      <button class="on" data-p="week">This week</button>
-      <button data-p="month">This month</button>
     </div>
     <div class="seg hidden" id="lineSeg">
       <button data-n="7">7 days</button>
@@ -302,8 +300,8 @@
       <p class="muted" id="backupMsg"></p>
     </section>
     <section>
-      <h2>App version</h2>
-      <p class="muted">Version 5. If this number is older than the one I sent you, the icon is showing an old copy.</p>
+      <h2>App</h2>
+      <p class="muted"><b>Version 6.</b> After an upload, if the app still shows an older number, tap Reload latest version.</p>
       <button class="btn ghost" id="reloadBtn" style="width:100%">Reload latest version</button>
     </section>
     <section>
@@ -393,8 +391,6 @@ let state = load();
 let view = 'entry';
 let currentDate = todayStr();
 let dashView = 'rings';
-let period = 'week';
-let periodOffset = 0;
 let calMonth = todayStr().slice(0,7);
 let calFilter = 'all';
 
@@ -454,6 +450,7 @@ function fallbackEst(name){
 // ----- Entry -----
 function renderEntry(){
   const d=day(currentDate);
+  $('backupBanner').classList.toggle('hidden', !!(state.lastExport && Date.now()-state.lastExport < 7*864e5));
   $('dateInput').value=currentDate;
   $('dateInput').max=todayStr();
   $('nextDay').disabled = currentDate>=todayStr();
@@ -485,7 +482,7 @@ function renderEntry(){
   mealsEl.innerHTML = d.meals.length ? '' : '<div class="muted">No meals logged for this day.</div>';
   d.meals.forEach((m,i)=>{
     const row=document.createElement('div'); row.className='meal';
-    row.innerHTML='<span>'+escapeHtml(m.name)+(m.est?'<span class="tag">estimate</span>':'')+'<br><small class="muted" style="white-space:nowrap">'+Math.round(m.kcal)+' kcal · P '+fmt(m.pro)+' g · F '+fmt(m.fib)+' g · S '+fmt(m.sug)+' g</small></span><button class="x" aria-label="Remove">✕</button>';
+    row.innerHTML='<span>'+escapeHtml(m.name)+'<br><small class="muted" style="white-space:nowrap">'+Math.round(m.kcal)+' kcal · P '+fmt(m.pro)+' g · F '+fmt(m.fib)+' g · S '+fmt(m.sug)+' g</small></span><button class="x" aria-label="Remove">✕</button>';
     row.querySelector('.x').onclick=()=>{ d.meals.splice(i,1); save(); render(); };
     mealsEl.appendChild(row);
   });
@@ -580,51 +577,15 @@ function setDate(s){
 }
 
 // ----- Dashboard -----
-function periodDays(){
-  const t=todayStr();
-  if(period==='week'){
-    const ws=addDays(weekStart(t), 7*periodOffset);
-    const we=addDays(ws,6);
-    return daysBetween(ws, we<t ? we : t);
-  }
-  const base=new Date(); base.setDate(1); base.setMonth(base.getMonth()+periodOffset);
-  const ms=ymd(base);
-  const me=ymd(new Date(base.getFullYear(), base.getMonth()+1, 0));
-  return daysBetween(ms, me<t ? me : t);
-}
-function periodLabel(){
-  if(period==='week'){
-    if(periodOffset===0) return 'This week';
-    const ws=addDays(weekStart(todayStr()), 7*periodOffset);
-    return 'Week of '+new Date(ws+'T12:00:00').toLocaleDateString('en-SG',{day:'numeric',month:'short',year:'numeric'});
-  }
-  if(periodOffset===0) return 'This month';
-  const base=new Date(); base.setDate(1); base.setMonth(base.getMonth()+periodOffset);
-  return base.toLocaleDateString('en-SG',{month:'long',year:'numeric'});
-}
-function navHtml(){
-  return '<div class="pnav"><button class="navbtn" id="prevP" aria-label="Previous">‹</button><strong>'+periodLabel()+'</strong>'+
-         '<button class="navbtn" id="nextP" aria-label="Next"'+(periodOffset>=0?' disabled':'')+'>›</button></div>';
-}
-
 function renderDash(){
-  $('periodSeg').classList.toggle('hidden', dashView!=='overview');
+  document.querySelectorAll('#dashSeg button').forEach(b=>b.classList.toggle('on', b.dataset.d===dashView));
   $('lineSeg').classList.toggle('hidden', !(dashView==='sleep' || dashView==='nutrition' || dashView==='activity'));
   document.querySelectorAll('#lineSeg button').forEach(b=>b.classList.toggle('on', +b.dataset.n===linePeriod));
-  document.querySelectorAll('#dashSeg button').forEach(b=>b.classList.toggle('on', b.dataset.d===dashView));
-  document.querySelectorAll('#periodSeg button').forEach(b=>b.classList.toggle('on', b.dataset.p===period));
   const body=$('dashBody');
-  if(dashView==='overview'){
-    body.innerHTML=navHtml()+(dashView==='overview'?overviewHtml():activityHtml());
-    $('prevP').onclick=()=>{ periodOffset--; render(); };
-    $('nextP').onclick=()=>{ if(periodOffset<0){ periodOffset++; render(); } };
-  }
-  else if(dashView==='activity') body.innerHTML=activityHtml();
+  if(dashView==='activity') body.innerHTML=activityHtml();
   else if(dashView==='nutrition') body.innerHTML=nutriHtml();
   else if(dashView==='sleep') body.innerHTML=sleepHtml();
-  else if(dashView==='rings') body.innerHTML=ringsHtml();
-  else body.innerHTML=calendarHtml();
-  if(dashView==='calendar' || dashView==='rings') bindCalendar();
+  else { body.innerHTML=ringsHtml(); bindCalendar(); }
 }
 
 const NUT = ['kcal','pro','fib','sug'];
@@ -648,59 +609,6 @@ function nutCol(i,id,label,showVal=true){
     '<div class="nval">'+(showVal?nutDelta(i):'')+'</div>'+
     '<div class="ntrack"><div class="nfill'+(i.over?' over':'')+'" style="height:'+h+'%"></div></div>'+
     '<div class="nlbl">'+label+'</div></div>';
-}
-
-const GROUP_DEF = [
-  { name:'Sleep', col:'#0a84ff', ids:['bed'], icon:'<svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" fill="currentColor"><path d="M10 2a6 6 0 1 0 4 10A5 5 0 0 1 10 2z"/></svg>' },
-  { name:'Sport', col:'#8e3bd6', ids:['gym','walk'], icon:'<svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" fill="currentColor"><rect x="1" y="6" width="3" height="4" rx="1"/><rect x="12" y="6" width="3" height="4" rx="1"/><rect x="4" y="7" width="8" height="2"/></svg>' },
-  { name:'Food', col:'#0b7a70', ids:['pro','fib','sug','kcal','snack'], icon:'<svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" fill="currentColor"><path d="M3 13C3 6 8 3 13 3c0 5-3 10-10 10z"/></svg>' }
-];
-
-function goalRow(g,days,col){
-  if(NUT.includes(g.id)){
-    const infos=days.map(d=>nutInfo(d,g.id));
-    const logged=infos.filter(i=>i.logged);
-    const avg=logged.length ? Math.round(logged.reduce((a,i)=>a+i.pct,0)/logged.length) : null;
-    const hit=logged.filter(i=> i.isMax ? !i.over : i.pct>=100).length;
-    return { ev:logged.length, hit, html:
-      '<div class="grow"><div class="ghead"><span>'+g.label+'</span><span class="gcount">'+(avg===null?'–':'avg '+avg+'%')+'</span></div>'+
-      '<div class="ncols">'+infos.map(i=>nutCol(i,g.id,'',false)).join('')+'</div></div>' };
-  }
-  let hit=0, ev=0;
-  const strip=days.map(d=>{
-    const v=evalGoal(d,g.id);
-    if(v===null) return '<span class="pip"></span>';
-    ev++; if(v) hit++;
-    return v ? '<span class="pip" style="background:'+col+'"></span>' : '<span class="pip miss-pip"></span>';
-  }).join('');
-  return { ev, hit, html:
-    '<div class="grow"><div class="ghead"><span>'+g.label+'</span><span class="gcount">'+hit+' / '+ev+'</span></div>'+
-    '<div class="pips">'+strip+'</div></div>' };
-}
-
-function overviewHtml(){
-  const days=periodDays().map(dayData);
-  let totHit=0, totEv=0, groups='';
-  GROUP_DEF.forEach(G=>{
-    let gHit=0, gEv=0, rows='';
-    G.ids.forEach(id=>{
-      const g=GOALS.find(x=>x.id===id);
-      const r=goalRow(g,days,G.col);
-      rows+=r.html; gHit+=r.hit; gEv+=r.ev;
-    });
-    totHit+=gHit; totEv+=gEv;
-    groups+='<section><div class="gh" style="color:'+G.col+'"><span class="gname">'+G.icon+'<span>'+G.name+'</span></span>'+
-            '<span>'+(gEv ? gHit+' of '+gEv : 'not logged')+'</span></div>'+rows+'</section>';
-  });
-  const overall = totEv ? Math.round(totHit/totEv*100) : 0;
-  const C=2*Math.PI*50;
-  const ring='<svg viewBox="0 0 120 120" width="120" height="120" aria-hidden="true">'+
-    '<circle cx="60" cy="60" r="50" fill="none" stroke="#d6e2da" stroke-width="12"/>'+
-    (overall>0 ? '<circle cx="60" cy="60" r="50" fill="none" stroke="#0b4a2a" stroke-width="12" stroke-linecap="round" stroke-dasharray="'+(C*overall/100)+' '+C+'" transform="rotate(-90 60 60)"/>' : '')+
-    '<text x="60" y="68" text-anchor="middle" font-size="22" font-weight="700" fill="#1d2a22">'+(totEv?overall+'%':'–')+'</text></svg>';
-  return '<section><div style="display:flex;align-items:center;gap:16px">'+ring+
-         '<div><div class="muted">Goals hit</div><div style="font-size:20px;font-weight:700">'+totHit+' of '+totEv+'</div>'+
-         '<div class="muted">'+days.filter(touched).length+' days logged</div></div></div></section>'+groups;
 }
 
 function activityHtml(){
@@ -761,27 +669,10 @@ function activityHtml(){
     '</div></section>';
 }
 
-function col(v,max,label){
-  const pct=Math.min(100,v/max*100);
-  return '<div class="col"><div class="val">'+v+'</div><div class="b" style="height:'+Math.max(pct,3)+'%"></div><div class="lbl">'+label+'</div></div>';
-}
-
-function nutritionHtml(){
-  const today=todayStr();
-  const last=[]; for(let i=6;i>=0;i--) last.push(addDays(today,-i));
-  const block=(title,id)=>{
-    const t=state.targets[id];
-    const cols=last.map(s=>nutCol(nutInfo(dayData(s),id), id, s.slice(8))).join('');
-    return '<section><h2>'+title+' <span class="muted" style="font-weight:400">target '+(id==='kcal'||id==='sug'?'max ':'')+t+'</span></h2>'+
-           '<div class="ncols tall">'+cols+'</div></section>';
-  };
-  return '<div class="muted" style="margin:0 0 10px">Last 7 days. Bar = share of target. Number = difference from target (+ above, − below). Red = over a limit.</div>'+
-         block('Calories','kcal')+block('Protein (g)','pro')+block('Fibre (g)','fib')+block('Added sugar (g)','sug');
-}
 
 let linePeriod = 7;
 function lastDates(n){ const t=todayStr(); const out=[]; for(let i=n-1;i>=0;i--) out.push(addDays(t,-i)); return out; }
-function bedMinutes(t){ if(!t) return null; const [h,m]=t.split(':').map(Number); return (h<12?h+24:h)*60+m; }
+function bedMinutes(t){ if(!t) return null; const [h,m]=t.split(':').map(Number); if(h>=12 && h<20) return null; return (h<12?h+24:h)*60+m; }
 function meanOf(a){ const v=a.filter(x=>x!==null); return v.length ? v.reduce((p,c)=>p+c,0)/v.length : null; }
 function sdOf(a){ const v=a.filter(x=>x!==null); if(v.length<2) return null; const m=meanOf(v); return Math.sqrt(v.reduce((p,c)=>p+(c-m)*(c-m),0)/v.length); }
 function hhmm(min){ const m=Math.round(min); const h=Math.floor(m/60)%24; return pad2(h)+':'+pad2(m%60); }
@@ -859,54 +750,9 @@ function nutriHtml(){
     '<div class="lgs">'+legend+'</div></section>';
 }
 
-function calendarHtml(){
-  const [y,m]=calMonth.split('-').map(Number);
-  const first=calMonth+'-01';
-  const dim=new Date(y,m,0).getDate();
-  const lead=(new Date(first+'T12:00:00').getDay()+6)%7;
-  const t=todayStr();
-  const monthName=new Date(first+'T12:00:00').toLocaleDateString('en-SG',{month:'long',year:'numeric'});
-  const filters=[{id:'all',label:'All'}].concat(GOALS.map(g=>({id:g.id,label:g.label})));
-  const chips=filters.map(f=>'<button class="fchip'+(calFilter===f.id?' on':'')+'" data-f="'+f.id+'">'+f.label+'</button>').join('');
-  let cells='';
-  ['M','T','W','T','F','S','S'].forEach(x=>cells+='<div class="dow">'+x+'</div>');
-  for(let i=0;i<lead;i++) cells+='<div class="cell out"></div>';
-  for(let i=1;i<=dim;i++){
-    const s=calMonth+'-'+pad2(i);
-    const future = s>t;
-    const d=dayData(s);
-    let dot='', n='';
-    if(!future && touched(d)){
-      if(calFilter==='all'){
-        const ev=GOALS.map(g=>evalGoal(d,g.id)).filter(v=>v!==null);
-        const hit=ev.filter(v=>v).length;
-        const ratio=ev.length? hit/ev.length : 0;
-        const color = ratio>=0.75 ? 'var(--green)' : ratio>=0.5 ? 'var(--amber)' : 'var(--warn)';
-        dot='<span class="dot" style="background:'+color+'"></span>';
-        n=hit+'/'+ev.length;
-      } else {
-        const v=evalGoal(d,calFilter);
-        if(v===true) dot='<span class="dot" style="background:var(--green)"></span>';
-        else if(v===false) dot='<span class="dot" style="background:var(--warn)"></span>';
-      }
-    }
-    cells+='<button class="cell'+(future?' future':'')+'" data-s="'+s+'"'+(future?' disabled':'')+'>'+i+dot+(n?'<span class="n">'+n+'</span>':'')+'</button>';
-  }
-  const legend = calFilter==='all'
-    ? '<div class="legend"><span><i style="background:var(--green)"></i>75%+ goals</span><span><i style="background:var(--amber)"></i>50–74%</span><span><i style="background:var(--warn)"></i>under 50%</span></div>'
-    : '<div class="legend"><span><i style="background:var(--green)"></i>Done</span><span><i style="background:var(--warn)"></i>Missed</span></div>';
-  return '<section>'+
-    '<div class="hrow" style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">'+
-      '<button class="navbtn" id="calPrev">‹</button><strong>'+monthName+'</strong><button class="navbtn" id="calNext">›</button></div>'+
-    '<div class="fchips">'+chips+'</div>'+
-    '<div class="cal">'+cells+'</div>'+legend+
-    '<div class="muted" style="margin-top:8px">Tap a day to open it in Entry.</div>'+
-    '</section>';
-}
-
 function bindCalendar(){
   document.querySelectorAll('.fchip').forEach(b=>b.onclick=()=>{ calFilter=b.dataset.f; render(); });
-  document.querySelectorAll('.cell[data-s]').forEach(b=>b.onclick=()=>{ currentDate=b.dataset.s; window.__editing=false; setView('entry'); });
+  document.querySelectorAll('.rcell[data-s]').forEach(b=>b.onclick=()=>{ currentDate=b.dataset.s; window.__editing=false; setView('entry'); });
   $('calPrev').onclick=()=>{ const [y,m]=calMonth.split('-').map(Number); const d=new Date(y,m-2,1); calMonth=ymd(d).slice(0,7); render(); };
   $('calNext').onclick=()=>{ const [y,m]=calMonth.split('-').map(Number); const nxt=new Date(y,m,1); if(ymd(nxt).slice(0,7)<=todayStr().slice(0,7)){ calMonth=ymd(nxt).slice(0,7); render(); } };
 }
@@ -920,7 +766,7 @@ function ringFractions(d){
   const s = bedOk(d.bed) ? 1 : 0;
   return {a,n,s};
 }
-function allMet(d){ return GOALS.every(g=>evalGoal(d,g.id)===true); }
+function allMet(d){ return ['bed','gym','pro','kcal'].every(id=>evalGoal(d,id)===true); }
 function ringSvg(r){
   const rings=[{f:r.n,rad:16,c:'#14b8a6'},{f:r.a,rad:12,c:'#bf5af2'},{f:r.s,rad:8,c:'#3fd0ff'}];
   let out='<svg viewBox="0 0 40 40" width="44" height="44" aria-hidden="true">';
@@ -979,7 +825,7 @@ function renderSettings(){
   const el=$('savedList'); el.innerHTML='';
   state.saved.forEach((m,i)=>{
     const row=document.createElement('div'); row.className='row';
-    row.innerHTML='<label>'+escapeHtml(m.name)+'<small>'+Math.round(m.kcal)+' kcal · P '+fmt(m.pro)+' g · F '+fmt(m.fib)+' g · S '+fmt(m.sug)+' g'+(m.est?' · estimate':'')+'</small></label>'+
+    row.innerHTML='<label>'+escapeHtml(m.name)+'<small>'+Math.round(m.kcal)+' kcal · P '+fmt(m.pro)+' g · F '+fmt(m.fib)+' g · S '+fmt(m.sug)+' g'+'</small></label>'+
       '<button class="btn ghost small edit">Edit</button><button class="x" aria-label="Delete">✕</button>';
     row.querySelector('.x').onclick=()=>{ state.saved.splice(i,1); if(editingSaved===i) editingSaved=-1; save(); renderSettings(); };
     row.querySelector('.edit').onclick=()=>{ editingSaved = editingSaved===i ? -1 : i; renderSettings(); };
@@ -993,13 +839,12 @@ function renderSettings(){
           '<input type="number" id="svFib" placeholder="fibre g" value="'+m.fib+'">'+
           '<input type="number" id="svSug" placeholder="added sugar g" value="'+m.sug+'">'+
         '</div>'+
-        '<label class="muted"><input type="checkbox" id="svEst"'+(m.est?' checked':'')+'> This is an estimate</label>'+
         '<div class="grid2"><button class="btn" id="svSave">Save changes</button><button class="btn ghost" id="svCancel">Cancel</button></div>';
       el.appendChild(f);
       f.querySelector('#svSave').onclick=()=>{
         const name=$('svName').value.trim();
         if(!name){ alert('Enter a name.'); return; }
-        state.saved[i]={ name, kcal:Number($('svKcal').value)||0, pro:Number($('svPro').value)||0, fib:Number($('svFib').value)||0, sug:Number($('svSug').value)||0, est:$('svEst').checked };
+        state.saved[i]={ name, kcal:Number($('svKcal').value)||0, pro:Number($('svPro').value)||0, fib:Number($('svFib').value)||0, sug:Number($('svSug').value)||0 };
         editingSaved=-1; save(); renderSettings();
       };
       f.querySelector('#svCancel').onclick=()=>{ editingSaved=-1; renderSettings(); };
@@ -1027,7 +872,6 @@ document.querySelectorAll('#tabs button').forEach(b=>b.onclick=()=>setView(b.dat
 $('gearBtn').onclick=()=>setView(view==='settings' ? 'entry' : 'settings');
 $('backBtn').onclick=()=>setView('entry');
 document.querySelectorAll('#dashSeg button').forEach(b=>b.onclick=()=>{ dashView=b.dataset.d; render(); });
-document.querySelectorAll('#periodSeg button').forEach(b=>b.onclick=()=>{ period=b.dataset.p; periodOffset=0; render(); });
 
 document.querySelectorAll('#lineSeg button').forEach(b=>b.onclick=()=>{ linePeriod=+b.dataset.n; render(); });
 $('dateInput').onchange=e=>setDate(e.target.value || todayStr());
@@ -1067,21 +911,20 @@ $('fName').oninput=e=>{
   if($('fPro').value==='') $('fPro').value=e2.pro;
   if($('fFib').value==='') $('fFib').value=e2.fib;
   if($('fSug').value==='') $('fSug').value=e2.sug;
-  $('fEst').checked=true;
 };
 
 function readForm(){
   const name=$('fName').value.trim();
   const raw={kcal:$('fKcal').value, pro:$('fPro').value, fib:$('fFib').value, sug:$('fSug').value};
   const guess = lookupEst(name) || fallbackEst(name);
-  const out={ name, est:$('fEst').checked, kcal:0, pro:0, fib:0, sug:0 };
+  const out={ name, kcal:0, pro:0, fib:0, sug:0 };
   ['kcal','pro','fib','sug'].forEach(k=>{
     if(raw[k]===''){ out[k]=guess[k]; out.est=true; }
     else out[k]=Number(raw[k])||0;
   });
   return out;
 }
-function clearForm(){ ['fName','fKcal','fPro','fFib','fSug'].forEach(id=>$(id).value=''); $('fEst').checked=false; }
+function clearForm(){ ['fName','fKcal','fPro','fFib','fSug'].forEach(id=>$(id).value=''); }
 
 $('logMeal').onclick=()=>{
   const m=readForm();
@@ -1104,11 +947,13 @@ $('saveTargets').onclick=()=>{
   save(); alert('Targets saved.');
 };
 
+$('bannerBtn').onclick=()=>setView('settings');
 $('exportBtn').onclick=()=>{
   const blob=new Blob([JSON.stringify(state,null,2)],{type:'application/json'});
   const a=document.createElement('a');
   a.href=URL.createObjectURL(blob);
   a.download='tracker-backup-'+todayStr()+'.json';
+  state.lastExport=Date.now(); save();
   document.body.appendChild(a); a.click(); a.remove();
   $('backupMsg').textContent='Backup downloaded. Save it to Files or iCloud Drive.';
 };
