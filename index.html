@@ -194,7 +194,7 @@
     <section>
       <h2>Sleep</h2>
       <div class="row">
-        <label>In bed by<small id="bedStatus"></small></label>
+        <label>Asleep by<small id="bedStatus"></small></label>
         <input type="time" id="bed" style="width:140px">
       </div>
     </section>
@@ -312,7 +312,7 @@
 const KEY = 'tracker_v1';
 const PRESETS = ['reformer','spin','badminton'];
 const GOALS = [
-  { id:'bed', label:'In bed by midnight' },
+  { id:'bed', label:'Asleep by midnight' },
   { id:'pro', label:'Protein' },
   { id:'fib', label:'Fibre' },
   { id:'sug', label:'Added sugar' },
@@ -480,7 +480,7 @@ function renderEntry(){
   mealsEl.innerHTML = d.meals.length ? '' : '<div class="muted">No meals logged for this day.</div>';
   d.meals.forEach((m,i)=>{
     const row=document.createElement('div'); row.className='meal';
-    row.innerHTML='<span>'+escapeHtml(m.name)+(m.est?'<span class="tag">estimate</span>':'')+'<br><small class="muted">'+Math.round(m.kcal)+' kcal · '+fmt(m.pro)+' g P</small></span><button class="x" aria-label="Remove">✕</button>';
+    row.innerHTML='<span>'+escapeHtml(m.name)+(m.est?'<span class="tag">estimate</span>':'')+'<br><small class="muted" style="white-space:nowrap">'+Math.round(m.kcal)+' kcal · P '+fmt(m.pro)+' g · F '+fmt(m.fib)+' g · S '+fmt(m.sug)+' g</small></span><button class="x" aria-label="Remove">✕</button>';
     row.querySelector('.x').onclick=()=>{ d.meals.splice(i,1); save(); render(); };
     mealsEl.appendChild(row);
   });
@@ -547,7 +547,7 @@ function renderSummary(d){
     let extra='';
     if(G.totals) extra='<div class="dtl">'+
         tl('Calories',k,t.kcal,true,'kcal')+tl('Protein',p,t.pro,false,'g')+tl('Fibre',f,t.fib,false,'g')+tl('Added sugar',s,t.sug,true,'g')+'</div>';
-    if(G.name==='Sleep') extra='<div class="dtl"><div class="r"><span>In bed at</span><span>'+(d.bed||'–')+'</span></div></div>';
+    if(G.name==='Sleep') extra='<div class="dtl"><div class="r"><span>Asleep by</span><span>'+(d.bed||'–')+'</span></div></div>';
     return '<div class="grp"><div class="gh" style="color:'+G.col+'"><span class="gname">'+G.icon+'<span>'+G.name+'</span></span><span>'+count+'</span></div>'+
            '<div class="dgl">'+rows+'</div>'+extra+'</div>';
   }).join('');
@@ -817,7 +817,7 @@ function sleepHtml(){
   const sd=sdOf(vals), avg=meanOf(vals);
   return '<section><h2>Bedtime, last '+linePeriod+' days</h2>'+chart+
     '<div class="lstats">'+
-      '<div><span>In bed by midnight</span><b>'+onTime+' of '+nums.length+' nights</b></div>'+
+      '<div><span>Asleep by midnight</span><b>'+onTime+' of '+nums.length+' nights</b></div>'+
       '<div><span>Average bedtime</span><b>'+(avg===null?'–':hhmm(avg))+'</b></div>'+
       '<div><span>Regularity (spread)</span><b>'+(sd===null?'–':'±'+Math.round(sd)+' min')+'</b></div>'+
     '</div><div class="muted" style="margin-top:8px">Red dashed line = midnight. Smaller spread = more regular.</div></section>';
@@ -967,15 +967,38 @@ function ringsHtml(){
 }
 
 // ----- Settings -----
+let editingSaved = -1;
 function renderSettings(){
   const t=state.targets;
   $('tKcal').value=t.kcal; $('tPro').value=t.pro; $('tFib').value=t.fib; $('tSug').value=t.sug;
   const el=$('savedList'); el.innerHTML='';
   state.saved.forEach((m,i)=>{
     const row=document.createElement('div'); row.className='row';
-    row.innerHTML='<label>'+escapeHtml(m.name)+'<small>'+Math.round(m.kcal)+' kcal · '+fmt(m.pro)+' g P · '+fmt(m.fib)+' g fibre · '+fmt(m.sug)+' g sugar'+(m.est?' · estimate':'')+'</small></label><button class="x">✕</button>';
-    row.querySelector('.x').onclick=()=>{ state.saved.splice(i,1); save(); renderSettings(); };
+    row.innerHTML='<label>'+escapeHtml(m.name)+'<small>'+Math.round(m.kcal)+' kcal · P '+fmt(m.pro)+' g · F '+fmt(m.fib)+' g · S '+fmt(m.sug)+' g'+(m.est?' · estimate':'')+'</small></label>'+
+      '<button class="btn ghost small edit">Edit</button><button class="x" aria-label="Delete">✕</button>';
+    row.querySelector('.x').onclick=()=>{ state.saved.splice(i,1); if(editingSaved===i) editingSaved=-1; save(); renderSettings(); };
+    row.querySelector('.edit').onclick=()=>{ editingSaved = editingSaved===i ? -1 : i; renderSettings(); };
     el.appendChild(row);
+    if(editingSaved===i){
+      const f=document.createElement('div'); f.className='form'; f.style.marginBottom='12px';
+      f.innerHTML='<input type="text" id="svName" value="'+escapeHtml(m.name)+'">'+
+        '<div class="grid2">'+
+          '<input type="number" id="svKcal" placeholder="kcal" value="'+m.kcal+'">'+
+          '<input type="number" id="svPro" placeholder="protein g" value="'+m.pro+'">'+
+          '<input type="number" id="svFib" placeholder="fibre g" value="'+m.fib+'">'+
+          '<input type="number" id="svSug" placeholder="added sugar g" value="'+m.sug+'">'+
+        '</div>'+
+        '<label class="muted"><input type="checkbox" id="svEst"'+(m.est?' checked':'')+'> This is an estimate</label>'+
+        '<div class="grid2"><button class="btn" id="svSave">Save changes</button><button class="btn ghost" id="svCancel">Cancel</button></div>';
+      el.appendChild(f);
+      f.querySelector('#svSave').onclick=()=>{
+        const name=$('svName').value.trim();
+        if(!name){ alert('Enter a name.'); return; }
+        state.saved[i]={ name, kcal:Number($('svKcal').value)||0, pro:Number($('svPro').value)||0, fib:Number($('svFib').value)||0, sug:Number($('svSug').value)||0, est:$('svEst').checked };
+        editingSaved=-1; save(); renderSettings();
+      };
+      f.querySelector('#svCancel').onclick=()=>{ editingSaved=-1; renderSettings(); };
+    }
   });
 }
 
