@@ -453,7 +453,7 @@ function renderEntry(){
   $('dateInput').max=todayStr();
   $('nextDay').disabled = currentDate>=todayStr();
   $('dayName').textContent = new Date(currentDate+'T12:00:00').toLocaleDateString('en-SG',{weekday:'long',day:'numeric',month:'short',year:'numeric'});
-  const collapsed = d.done && !window.__editing;
+  const collapsed = !!(d.done && !window.__editing);
   $('formBlock').classList.toggle('hidden', collapsed);
   $('undoBtn').classList.toggle('hidden', !d.done);
   if(!d.done){ $('doneBtn').textContent='Complete this day'; $('doneBtn').className='btn'; }
