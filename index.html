@@ -305,7 +305,7 @@
     </section>
     <section>
       <h2>App</h2>
-      <p class="muted"><b>Version 9.</b> After an upload, if the app still shows an older number, tap Reload latest version.</p>
+      <p class="muted"><b>Version 10.</b> After an upload, if the app still shows an older number, tap Reload latest version.</p>
       <button class="btn ghost" id="reloadBtn" style="width:100%">Reload latest version</button>
     </section>
     <section>
@@ -365,17 +365,17 @@ const EST = [
   { name:'Saladstop bowl (standard)', kcal:508, pro:23.7, fib:5.8, sug:0 },
   { name:'Whey isolate shake (1 scoop, 400ml)', kcal:120, pro:25, fib:0, sug:1 },
   { name:'Protein bar', kcal:220, pro:20, fib:4, sug:6 },
-  { name:'Greek yoghurt (150g plain)', kcal:100, pro:15, fib:0, sug:5 },
+  { name:'Greek yoghurt (150g plain)', kcal:100, pro:15, fib:0, sug:0 },
   { name:'Oatmeal (40g dry, with water)', kcal:150, pro:5, fib:4, sug:0 },
   { name:'Boiled egg (2)', kcal:140, pro:12, fib:0, sug:0 },
   { name:'Chicken sandwich', kcal:400, pro:22, fib:4, sug:6 },
   { name:'Burger (fast food)', kcal:700, pro:30, fib:3, sug:10 },
   { name:'Pizza slice', kcal:300, pro:12, fib:2, sug:4 },
   { name:'Pasta with tomato sauce', kcal:550, pro:18, fib:4, sug:8 },
-  { name:'Banana', kcal:105, pro:1, fib:3, sug:14 },
-  { name:'Apple', kcal:95, pro:0, fib:4, sug:19 },
-  { name:'Orange / mandarin', kcal:60, pro:1, fib:2, sug:12 },
-  { name:'Grapes (1 cup)', kcal:100, pro:1, fib:1, sug:23 },
+  { name:'Banana', kcal:105, pro:1, fib:3, sug:0 },
+  { name:'Apple', kcal:95, pro:0, fib:4, sug:0 },
+  { name:'Orange / mandarin', kcal:60, pro:1, fib:2, sug:0 },
+  { name:'Grapes (1 cup)', kcal:100, pro:1, fib:1, sug:0 },
   { name:'Chips (small packet)', kcal:280, pro:3, fib:3, sug:0 },
   { name:'Chocolate bar', kcal:230, pro:3, fib:2, sug:20 },
   { name:'Biscuits (3)', kcal:150, pro:2, fib:1, sug:8 },
@@ -443,7 +443,7 @@ function evalGoal(d,id){
 function lookupEst(name){ const n=name.trim().toLowerCase(); return EST.find(e=>e.name.toLowerCase()===n) || null; }
 function fallbackEst(name){
   const n=name.toLowerCase();
-  if(/fruit|apple|banana|orange|mandarin|grape|mango|berry/.test(n)) return {kcal:90,pro:1,fib:3,sug:14};
+  if(/fruit|apple|banana|orange|mandarin|grape|mango|berry/.test(n)) return {kcal:90,pro:1,fib:3,sug:0};
   if(/drink|juice|tea|teh|coffee|kopi|latte|soda|cola|milk|shake/.test(n)) return {kcal:150,pro:3,fib:0,sug:15};
   if(/salad|bowl|vegetable|veg/.test(n)) return {kcal:450,pro:20,fib:5,sug:4};
   if(/rice|noodle|mee|bee hoon|prata|pasta|fried/.test(n)) return {kcal:550,pro:18,fib:3,sug:4};
