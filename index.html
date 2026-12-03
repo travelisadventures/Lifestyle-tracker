@@ -203,12 +203,12 @@
     <section class="sec-sleep">
       <h2>Sleep</h2>
       <div class="row">
-        <label>Asleep by<small id="bedStatus"></small></label>
-        <input type="time" id="bed" style="width:140px">
-      </div>
-      <div class="row">
         <label>Woke up at<small id="sleepStatus"></small></label>
         <input type="time" id="wake" style="width:140px">
+      </div>
+      <div class="row">
+        <label>Asleep by<small id="bedStatus"></small></label>
+        <input type="time" id="bed" style="width:140px">
       </div>
     </section>
 
@@ -318,7 +318,7 @@
     </section>
     <section>
       <h2>App</h2>
-      <p class="muted"><b>Version 33.</b> After an upload, if the app still shows an older number, tap Reload latest version.</p>
+      <p class="muted"><b>Version 35.</b> After an upload, if the app still shows an older number, tap Reload latest version.</p>
       <button class="btn ghost" id="reloadBtn" style="width:100%">Reload latest version</button>
     </section>
     <section>
@@ -445,10 +445,12 @@ function dayDate(d){ return d.date || todayStr(); }
 // targets in force on a given date: the latest change made on or before it
 function targetsFor(date){ const log=state.targetLog||[]; let t=(log[0]||{t:state.targets}).t; for(const e of log){ if(e.from<=date) t=e.t; } return Object.assign({}, DEFAULT_TARGETS, t); }
 
+// Sleep is counted for the night before: bedtime logged on the previous day, wake-up on this day
 function sleepHours(d){
-  if(!d.bed || !d.wake) return null;
+  const prev=dayData(addDays(dayDate(d),-1));
+  if(!prev.bed || !d.wake) return null;
   const [h,m]=d.wake.split(':').map(Number);
-  const wakeMin=h*60+m, bedMin=bedMinutes(d.bed);
+  const wakeMin=h*60+m, bedMin=bedMinutes(prev.bed);
   return (((wakeMin-bedMin)%1440)+1440)%1440/60;
 }
 function fmtHours(h){ const mins=Math.round(h*60); return Math.floor(mins/60)+'h'+(mins%60?pad2(mins%60):''); }
@@ -505,7 +507,7 @@ function renderEntry(){
   $('bed').value=d.bed;
   $('wake').value=d.wake||'';
   const sh=sleepHours(d);
-  $('sleepStatus').innerHTML = sh===null ? '<span class="muted">Need both times</span>' : (sh>=targetsFor(dayDate(d)).sleep?'<span class="ok">'+fmtHours(sh)+'</span>':'<span class="miss">'+fmtHours(sh)+'</span>');
+  $('sleepStatus').innerHTML = sh===null ? '<span class="muted">Needs bedtime the day before + wake-up</span>' : (sh>=targetsFor(dayDate(d)).sleep?'<span class="ok">'+fmtHours(sh)+'</span>':'<span class="miss">'+fmtHours(sh)+'</span>');
   $('bedStatus').innerHTML = d.bed ? (bedOk(d.bed,dayDate(d))?'<span class="ok">On track</span>':'<span class="miss">After target</span>') : '<span class="muted">Not logged</span>';
   $('walk').checked=!!d.walk;
   document.querySelectorAll('.locbtn').forEach(b=>b.classList.toggle('on', d.location===b.dataset.loc));
