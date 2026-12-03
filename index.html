@@ -302,6 +302,11 @@
       <p class="muted" id="backupMsg"></p>
     </section>
     <section>
+      <h2>App version</h2>
+      <p class="muted">Version 5. If this number is older than the one I sent you, the icon is showing an old copy.</p>
+      <button class="btn ghost" id="reloadBtn" style="width:100%">Reload latest version</button>
+    </section>
+    <section>
       <h2>Reset</h2>
       <button class="btn danger" id="resetBtn">Delete all data</button>
     </section>
@@ -1121,6 +1126,7 @@ $('importFile').onchange=e=>{
   };
   r.readAsText(f);
 };
+$('reloadBtn').onclick=()=>{ location.replace(location.pathname+'?r='+Date.now()); };
 $('resetBtn').onclick=()=>{
   if(confirm('Delete ALL data? Export a backup first.')){ localStorage.removeItem(KEY); state=load(); save(); render(); }
 };
