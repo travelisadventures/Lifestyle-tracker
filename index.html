@@ -58,7 +58,11 @@
   .ok { color:var(--green); font-weight:600; }
   .miss { color:var(--warn); font-weight:600; }
   .hidden { display:none !important; }
-  .form { display:grid; gap:8px; margin-top:10px; }
+  .form { display:grid; gap:6px; margin-top:8px; }
+  .grid3 { display:grid; grid-template-columns:1fr 1fr 1fr; gap:6px; }
+  .form input { padding:8px 10px; }
+  .form .grid2 { align-items:center; }
+  #favToggle { padding:8px 10px; justify-self:stretch; text-align:center; }
   .star { background:none; border:0; color:#b8a13a; font-size:20px; padding:0 6px; line-height:1; }
   .x { background:none; border:0; color:var(--warn); font-size:18px; padding:0 4px; }
   .dayhead { display:flex; align-items:center; gap:8px; }
@@ -188,6 +192,8 @@
   .npct { font-size:12px; color:#6b7280; }
   .nnodata { height:56px; display:flex; align-items:center; font-size:12px; color:#9ca3af; }
   .nnote { margin-top:4px; }
+  .dnav { display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:10px; font-size:13px; }
+  .dnav button[disabled] { opacity:.35; }
 </style>
 </head>
 <body>
@@ -275,18 +281,18 @@
       <div class="form">
         <input type="text" id="fName" placeholder="Food (e.g. chicken rice)" list="estList" autocomplete="off">
         <datalist id="estList"></datalist>
-        <input type="number" id="fQty" step="0.5" min="0.5" placeholder="Quantity (1 = one portion)" inputmode="decimal">
-        <div class="grid2">
-          <input type="number" id="fKcal" placeholder="kcal (blank = estimated)">
+        <div class="grid3">
+          <input type="number" id="fQty" step="0.5" min="0.5" placeholder="Qty" inputmode="decimal">
+          <input type="number" id="fKcal" placeholder="kcal auto">
           <input type="number" id="fPro" placeholder="protein g">
           <input type="number" id="fFib" placeholder="fibre g">
-          <input type="number" id="fSug" placeholder="added sugar g">
-          <input type="number" id="fSat" placeholder="saturated fat g">
+          <input type="number" id="fSug" placeholder="sugar g">
+          <input type="number" id="fSat" placeholder="sat. fat g">
         </div>
         <div class="grid2">
           <button class="btn" id="logMeal">Log meal</button>
+          <button class="chip" id="favToggle" aria-pressed="false">☆ Favourite</button>
         </div>
-        <button class="chip" id="favToggle" aria-pressed="false" style="margin-top:8px">☆ Favourite</button>
       </div>
     </section>
 
@@ -294,6 +300,7 @@
 
     <section id="doneSection">
       <div class="muted" id="progressLine" style="margin-bottom:8px;text-align:center"></div>
+      <div id="collapsedSleep" class="hidden" style="text-align:center;margin-bottom:8px"></div>
       <button class="btn" id="doneBtn" style="width:100%"></button>
       <button class="btn ghost hidden" id="undoBtn" style="width:100%;margin-top:8px">Mark as not complete</button>
       <details id="daySummary" class="hidden">
@@ -344,7 +351,7 @@
     </section>
     <section>
       <h2>App</h2>
-      <p class="muted"><b>Version 55.</b> After an upload, if the app still shows an older number, tap Reload latest version.</p>
+      <p class="muted"><b>Version 64.</b> After an upload, if the app still shows an older number, tap Reload latest version.</p>
       <button class="btn ghost" id="reloadBtn" style="width:100%">Reload latest version</button>
     </section>
     <section>
@@ -663,7 +670,10 @@ function renderEntry(){
   $('bed').value=d.bed;
   $('wake').value=d.wake||'';
   const sh=sleepHours(d);
-  $('sleepStatus').innerHTML = sh===null ? '<span class="muted">Needs bedtime the day before + wake-up</span>' : ('Last night you slept <b class="'+(sh>=targetsFor(dayDate(d)).sleep?'ok':'miss')+'">'+fmtHours(sh)+'</b>');
+  const sleepTxt = sh===null ? '<span class="muted">Needs bedtime the day before + wake-up</span>' : ('Last night you slept <b class="'+(sh>=targetsFor(dayDate(d)).sleep?'ok':'miss')+'">'+fmtHours(sh)+'</b>');
+  $('sleepStatus').innerHTML = sleepTxt;
+  $('collapsedSleep').innerHTML = sleepTxt;
+  $('collapsedSleep').classList.toggle('hidden', !collapsed);
   $('bedStatus').innerHTML = d.bed ? (bedOk(d.bed,dayDate(d))?'<span class="ok">On track</span>':'<span class="miss">After target</span>') : '<span class="muted">Not logged</span>';
   $('walk').checked=!!d.walk;
   document.querySelectorAll('.locbtn').forEach(b=>b.classList.toggle('on', b.dataset.loc==='home' ? (locOf(d)==='home'||locOf(d)==='weekend') : locOf(d)===b.dataset.loc));
@@ -731,7 +741,8 @@ function renderSummary(d){
   const logged=all.filter(r=>r.v!==null);
   const hit=logged.filter(r=>r.v).length;
   const k=sum(d.meals,'kcal'), p=sum(d.meals,'pro'), f=sum(d.meals,'fib'), s=sum(d.meals,'sug'), sa=sum(d.meals,'sat');
-  const svgMark=(kind,col)=>{
+  const svgMark=(kind,col0)=>{
+    const col = kind==='cross' ? '#9ca3af' : col0;
     const paths={ check:'<path d="M3 8.5l3.2 3.2L13 4.8"/>', cross:'<path d="M4 4l8 8M12 4l-8 8"/>', dash:'<path d="M4 8h8"/>' };
     return '<svg viewBox="0 0 16 16" width="18" height="18" aria-hidden="true" style="display:inline-block;vertical-align:middle;flex:none" fill="none" stroke="'+col+'" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">'+paths[kind]+'</svg>';
   };
@@ -753,7 +764,10 @@ function renderSummary(d){
     const pct=Math.min(100,(val/target)*100);
     const over=isMax && val>target;
     const mk = goalId ? markOf(evalGoal(d,goalId),col)+' ' : '';
-    return '<div class="r"><span>'+mk+label+'</span><span>'+fmt(val)+' / '+(isMax?'max ':'')+target+' '+unit+'</span></div>'+
+    const isH=unit==='h';
+    const vTxt=isH ? fmtHours(val) : fmt(val);
+    const tTxt=isH ? fmtHours(target) : target+' '+unit;
+    return '<div class="r"><span>'+mk+label+'</span><span>'+vTxt+' / '+(isMax?'max ':'')+tTxt+'</span></div>'+
            '<div class="tr'+(over?' over':'')+'"><div style="width:'+pct+'%;background:'+(col||'var(--green)')+'"></div></div>';
   };
   const GROUPS=[
@@ -833,6 +847,7 @@ function renderDash(){
   else if(dashView==='sleep') body.innerHTML=sleepHtml();
   else if(dashView==='work') body.innerHTML=workHtml();
   else { body.innerHTML=ringsHtml(); bindCalendar(); }
+  if(PERIOD_VIEWS.includes(dashView)) body.innerHTML = dashNav() + body.innerHTML;
 }
 
 const NUT = ['kcal','pro','fib','sug','sat'];
@@ -935,7 +950,17 @@ function activityHtml(){
 
 
 let linePeriod = 7;
-function lastDates(n){ const t=todayStr(); const out=[]; for(let i=n-1;i>=0;i--) out.push(addDays(t,-i)); return out; }
+let dashShift = 0; // how many windows back from today
+function lastDates(n){ const end=addDays(todayStr(), -dashShift*n); const out=[]; for(let i=n-1;i>=0;i--) out.push(addDays(end,-i)); return out; }
+const PERIOD_VIEWS=['activity','nutrition','sleep','work'];
+function dashNav(){
+  const n = dashView==='nutrition' ? (NUT_PERIODS.find(x=>x.k===nutPeriod)||NUT_PERIODS[2]).days : linePeriod;
+  const dates=lastDates(n);
+  return '<div class="dnav">'+
+    '<button class="btn ghost small" data-shift="1" aria-label="Previous period">‹</button>'+
+    '<span>'+dmLabel(dates[0])+' – '+dmLabel(dates[dates.length-1])+(dashShift===0?' · latest':'')+'</span>'+
+    '<button class="btn ghost small" data-shift="-1" aria-label="Next period"'+(dashShift===0?' disabled':'')+'>›</button></div>';
+}
 function bedMinutes(t){ if(!t) return null; const [h,m]=t.split(':').map(Number); return (h<12?h+24:h)*60+m; }
 function meanOf(a){ const v=a.filter(x=>x!==null); return v.length ? v.reduce((p,c)=>p+c,0)/v.length : null; }
 function sdOf(a){ const v=a.filter(x=>x!==null); if(v.length<2) return null; const m=meanOf(v); return Math.sqrt(v.reduce((p,c)=>p+(c-m)*(c-m),0)/v.length); }
@@ -968,29 +993,43 @@ function lineChart(o){
 function workHtml(){
   const dates=lastDates(linePeriod);
   const data=dates.map(dayData);
+  const t=targetsFor(todayStr());
+  const weeks=linePeriod/7;
   const stat=k=>{
-    const ds=data.filter(d=>k==='home' ? (locOf(d)==='home'||locOf(d)==='weekend') : locOf(d)===k), n=ds.length;
+    const ds = k==='all' ? data : data.filter(d=> k==='home' ? (locOf(d)==='home'||locOf(d)==='weekend') : locOf(d)===k);
+    const n=ds.length;
     const pct=c=> n ? Math.round(c/n*100)+'%' : '–';
+    const avgOf=arr=>{ const v=arr.filter(x=>x!==null&&x!==undefined); return v.length ? meanOf(v) : null; };
+    const logged=ds.filter(d=>d.meals.length);
+    const g=(key)=>{ const v=avgOf(logged.map(d=>sum(d.meals,key))); return v===null ? '–' : Math.round(v*10)/10+' g'; };
     const steps=ds.map(d=>d.steps||0).filter(x=>x>0);
-    const prot=ds.filter(d=>d.meals.length).map(d=>sum(d.meals,'pro'));
-    const kc=ds.filter(d=>d.meals.length).map(d=>sum(d.meals,'kcal'));
+    const sl=avgOf(ds.map(d=>sleepHours(d)));
+    const gymSess=ds.filter(d=>d.gym).length;
+    const perWeek=gymSess/weeks;
+    const satDays=logged.filter(d=>d.meals.some(m=>m.sat!==undefined));
+    const sat=avgOf(satDays.map(d=>sum(d.meals,'sat')));
     return {
       days:String(n),
       walk:pct(ds.filter(d=>d.walk).length),
       snack:pct(ds.filter(d=>d.snackFree).length),
-      gym:n ? (ds.filter(d=>d.gym).length/n).toFixed(1)+' / day' : '–',
+      gym:n ? perWeek.toFixed(1)+' · '+Math.round(perWeek/t.gym*100)+'%' : '–',
       steps:steps.length ? Math.round(meanOf(steps)).toLocaleString('en-SG') : '–',
-      pro:prot.length ? Math.round(meanOf(prot))+' g' : '–',
-      kcal:kc.length ? Math.round(meanOf(kc))+' kcal' : '–'
+      sleep:sl===null ? '–' : fmtHours(sl),
+      pro:g('pro'),
+      fib:g('fib'),
+      sug:g('sug'),
+      sat:sat===null ? '–' : Math.round(sat*10)/10+' g',
+      kcal:(()=>{ const v=avgOf(logged.map(d=>sum(d.meals,'kcal'))); return v===null ? '–' : Math.round(v)+' kcal'; })()
     };
   };
-  const A=stat('office'), B=stat('home');
-  const rows=[['Days logged','days'],['Post-lunch walk done','walk'],['No snack','snack'],['Gym sessions','gym'],['Average steps','steps'],['Average protein','pro'],['Average calories','kcal']];
-  const tr=(lab,key)=>'<div class="r" style="display:grid;grid-template-columns:1.4fr 1fr 1fr;gap:6px"><span>'+lab+'</span><b style="color:#8e3bd6">'+A[key]+'</b><b style="color:#0b7a70">'+B[key]+'</b></div>';
+  const A=stat('office'), B=stat('home'), T=stat('all');
+  const rows=[['Days','days'],['Walk','walk'],['No snack','snack'],['Gym/wk','gym'],['Steps','steps'],['Sleep','sleep'],['Protein','pro'],['Fibre','fib'],['Sugar','sug'],['Sat. fat','sat'],['Calories','kcal']];
+  const cols='0.9fr 1fr 1fr 1fr';
+  const tr=(lab,key)=>'<div class="r" style="display:grid;grid-template-columns:'+cols+';gap:4px;white-space:nowrap;font-size:13px;align-items:center"><span style="overflow:hidden;text-overflow:ellipsis">'+lab+'</span><b style="color:#8e3bd6;overflow:hidden;text-overflow:ellipsis">'+A[key]+'</b><b style="color:#0b7a70;overflow:hidden;text-overflow:ellipsis">'+B[key]+'</b><b style="color:#1d2a22;overflow:hidden;text-overflow:ellipsis">'+T[key]+'</b></div>';
   return '<section><h2>Office vs Home, last '+linePeriod+' days</h2>'+
-    '<div class="r" style="display:grid;grid-template-columns:1.4fr 1fr 1fr;gap:6px;font-weight:700"><span></span><span style="color:#8e3bd6">Office</span><span style="color:#0b7a70">Home</span></div>'+
+    '<div class="r" style="display:grid;grid-template-columns:'+cols+';gap:4px;font-weight:700;white-space:nowrap;font-size:13px"><span></span><span style="color:#8e3bd6">Office</span><span style="color:#0b7a70">Home</span><span style="color:#1d2a22">Total</span></div>'+
     rows.map(r=>tr(r[0],r[1])).join('')+
-    '<div class="muted" style="margin-top:10px">Based on days where you set Office or Home in Entry. On Home days, walk and no-snack do not count towards goals.</div></section>';
+    '<div class="muted" style="margin-top:10px">Based on days where you set Office or Home in Entry. Total = all days in the period. On Home days, walk and no-snack do not count towards goals.</div></section>';
 }
 
 function sleepHtml(){
@@ -1032,7 +1071,7 @@ const NUT_LABEL={kcal:'Calories',pro:'Protein',fib:'Fibre',sug:'Added sugar',sat
 const NUT_COLOR={kcal:'#084c46',pro:'#0b7a70',fib:'#2aa198',sug:'#6cc4b8',sat:'#9fd8e0'};
 document.addEventListener('click',e=>{
   const b=e.target.closest && e.target.closest('[data-np]');
-  if(b){ nutPeriod=b.dataset.np; render(); }
+  if(b){ nutPeriod=b.dataset.np; dashShift=0; render(); }
 });
 function nutriHtml(){
   const P=NUT_PERIODS.find(x=>x.k===nutPeriod)||NUT_PERIODS[2];
@@ -1249,7 +1288,7 @@ $('gearBtn').onclick=()=>setView(view==='settings' ? 'entry' : 'settings');
 $('backBtn').onclick=()=>setView('entry');
 document.querySelectorAll('#dashSeg button').forEach(b=>b.onclick=()=>{ dashView=b.dataset.d; render(); });
 
-document.querySelectorAll('#lineSeg button').forEach(b=>b.onclick=()=>{ linePeriod=+b.dataset.n; render(); });
+document.querySelectorAll('#lineSeg button').forEach(b=>b.onclick=()=>{ linePeriod=+b.dataset.n; dashShift=0; render(); });
 $('dateInput').onchange=e=>setDate(e.target.value || todayStr());
 $('prevDay').onclick=()=>setDate(addDays(currentDate,-1));
 $('nextDay').onclick=()=>setDate(addDays(currentDate,1));
@@ -1377,9 +1416,51 @@ window.__lastDay=todayStr();
 
 save();
 $('dashBody').addEventListener('click', e=>{
+  const sh=e.target.closest('[data-shift]');
+  if(sh){ dashShift=Math.max(0, dashShift+Number(sh.dataset.shift)); render(); return; }
   const b=e.target.closest('[data-pick]'); if(!b) return;
   const [k,v]=b.dataset.pick.split(':'); dashPick[k]=v; render();
 });
+// Swipe left / right on the dashboard: short slide + fade, then the next period (or month on Rings)
+(function(){
+  let x0=0, y0=0, pid=null, busy=false;
+  const db=$('dashBody');
+  db.style.touchAction='pan-y';
+  const active=()=> PERIOD_VIEWS.includes(dashView) || dashView==='rings';
+  const go=dir=>{
+    if(dashView==='rings'){ dir>0 ? $('calPrev').onclick() : $('calNext').onclick(); }
+    else { dashShift=Math.max(0, dashShift+dir); render(); }
+  };
+  const animate=(dir)=>{
+    busy=true;
+    db.style.transition='opacity .12s ease-out, transform .12s ease-out';
+    db.style.opacity='0';
+    db.style.transform='translateX('+(dir>0?16:-16)+'px)';
+    setTimeout(()=>{
+      go(dir);
+      db.style.transition='none';
+      db.style.transform='translateX('+(dir>0?-16:16)+'px)';
+      void db.offsetHeight;
+      db.style.transition='opacity .14s ease-out, transform .14s ease-out';
+      db.style.opacity='1';
+      db.style.transform='translateX(0)';
+      setTimeout(()=>{ busy=false; }, 150);
+    }, 130);
+  };
+  db.addEventListener('pointerdown', e=>{ if(!e.isPrimary || !active() || busy) return; pid=e.pointerId; x0=e.clientX; y0=e.clientY; });
+  db.addEventListener('pointerup', e=>{
+    if(pid===null || e.pointerId!==pid) return;
+    pid=null;
+    const dx=e.clientX-x0, dy=e.clientY-y0;
+    if(!active() || busy) return;
+    if(Math.abs(dx)<50 || Math.abs(dx)<Math.abs(dy)*1.2) return;
+    const dir = dx>0 ? 1 : -1;
+    if(dashView==='rings' && dir<0 && !(calMonth < todayStr().slice(0,7))) return;
+    if(dashView!=='rings' && dir<0 && dashShift===0) return;
+    animate(dir);
+  });
+  db.addEventListener('pointercancel', ()=>{ pid=null; });
+})();
 setView('entry');
 </script>
 </body>
