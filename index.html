@@ -194,6 +194,22 @@
   .nnote { margin-top:4px; }
   .dnav { display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:10px; font-size:13px; }
   .dnav button[disabled] { opacity:.35; }
+  details.setsec { margin-bottom:12px; }
+  details.setsec > summary { list-style:none; cursor:pointer; display:flex; justify-content:space-between; align-items:center; }
+  details.setsec > summary::-webkit-details-marker { display:none; }
+  details.setsec > summary h2 { margin:0; }
+  details.setsec > summary::after { content:"▾"; color:var(--muted); font-size:14px; }
+  details.setsec:not([open]) > summary::after { content:"▸"; }
+  .wk { margin-bottom:12px; }
+  .wkbig { font-size:24px; font-weight:700; }
+  .wkbig span { font-size:14px; font-weight:400; color:var(--muted); }
+  .wkbar { height:10px; background:#e5e7eb; border-radius:6px; overflow:hidden; margin:6px 0 10px; }
+  .wkbar i { display:block; height:100%; background:var(--mid); }
+  .wkrow { display:flex; justify-content:space-between; gap:8px; padding:7px 0; border-top:1px solid var(--line); font-size:13px; }
+  .wkrow > span:first-child { color:var(--muted); }
+  .wkrow small { color:var(--muted); }
+  .wkrow b.up { color:var(--mid); }
+  .wkrow b.down, .wkrow b.miss { color:var(--warn); }
 </style>
 </head>
 <body>
@@ -329,18 +345,19 @@
 
   <!-- SETTINGS -->
   <div id="vSettings" class="hidden">
-    <section>
-      <div class="hrow"><h2 style="margin:0">My goals</h2><button class="btn ghost small" id="backBtn">Back</button></div>
+    <div class="hrow" style="justify-content:flex-end"><button class="btn ghost small" id="backBtn">Back</button></div>
+    <details class="setsec">
+      <summary><h2>My goals</h2></summary>
       <p class="muted">Tick the goals that count. Targets drive the bars and the summary.</p>
       <div id="goalList"></div>
       <button class="btn" id="saveTargets" style="margin-top:8px">Save goals</button>
-    </section>
-    <section>
-      <h2>Quick-add meals</h2>
+    </details>
+    <details class="setsec">
+      <summary><h2>Quick-add meals</h2></summary>
       <div id="savedList"></div>
-    </section>
-    <section>
-      <h2>Backup</h2>
+    </details>
+    <details class="setsec">
+      <summary><h2>Backup</h2></summary>
       <p class="muted">Data stays on this phone. Export regularly.</p>
       <div class="grid2">
         <button class="btn" id="exportBtn">Export backup</button>
@@ -348,16 +365,16 @@
       </div>
       <input type="file" id="importFile" accept="application/json" class="hidden">
       <p class="muted" id="backupMsg"></p>
-    </section>
-    <section>
-      <h2>App</h2>
-      <p class="muted"><b>Version 64.</b> After an upload, if the app still shows an older number, tap Reload latest version.</p>
+    </details>
+    <details class="setsec">
+      <summary><h2>App</h2></summary>
+      <p class="muted"><b>Version 68.</b> After an upload, if the app still shows an older number, tap Reload latest version.</p>
       <button class="btn ghost" id="reloadBtn" style="width:100%">Reload latest version</button>
-    </section>
-    <section>
-      <h2>Reset</h2>
+    </details>
+    <details class="setsec">
+      <summary><h2>Reset</h2></summary>
       <button class="btn danger" id="resetBtn">Delete all data</button>
-    </section>
+    </details>
   </div>
 </main>
 
@@ -1150,6 +1167,56 @@ function filterDot(d){
   const c=GOAL_COLOR[calFilter] || '#fff';
   return '<span class="fdot" style="color:'+(v?c:'#8e8e93')+';font-weight:900;font-size:22px;line-height:1">'+(v?'✓':'✕')+'</span>';
 }
+function weeklyHtml(){
+  const cur=lastDates(7);
+  const first=addDays(todayStr(),-13);
+  const prev=Array.from({length:7},(_,i)=>addDays(first,i));
+  const dc=cur.map(dayData), dp=prev.map(dayData);
+  const ids=countedIds();
+  const t=targetsFor(todayStr());
+  const evalDay=d=>ids.map(id=>({id, v:evalGoal(d,id)})).filter(r=>r.v!==null);
+  const all=dc.flatMap(evalDay);
+  const wrap=inner=>'<details class="setsec wk" open><summary><h2>This week</h2></summary>'+inner+'</details>';
+  if(!all.length) return wrap('<p class="muted">Log a few days to see your week here.</p>');
+  const hits=all.filter(r=>r.v).length, total=all.length;
+  const pct=Math.round(hits/total*100);
+  const dayStats=cur.map((s,i)=>{ const r=evalDay(dc[i]); return {s, h:r.filter(x=>x.v).length, n:r.length}; }).filter(x=>x.n>0);
+  const ratio=x=>x.h/x.n;
+  const best=dayStats.reduce((a,b)=> ratio(b)>=ratio(a)? b : a);
+  const worst=dayStats.reduce((a,b)=> ratio(b)<ratio(a)? b : a);
+  const wd=s=>new Date(s+'T12:00:00').toLocaleDateString('en-GB',{weekday:'short'});
+  const label=id=>(GOALS.find(g=>g.id===id)||{label:id}).label;
+  const worstGoal=ids.map(id=>{ const vs=dc.map(d=>evalGoal(d,id)).filter(v=>v!==null); return {id, miss:vs.filter(v=>!v).length, n:vs.length}; })
+    .filter(x=>x.n>0 && x.miss>0).sort((a,b)=>b.miss-a.miss)[0];
+  const sl=dc.map(d=>sleepHours(d)).filter(x=>x!==null);
+  const slAvg=sl.length ? sl.reduce((a,b)=>a+b,0)/sl.length : null;
+  const nightsOk=sl.filter(x=>x>=t.sleep).length;
+  const gym=dc.filter(d=>d.gym).length;
+  const avgOf=(days,fn)=>{ const v=days.map(fn).filter(x=>x!==null); return v.length ? v.reduce((a,b)=>a+b,0)/v.length : null; };
+  const trend=(fn,higherBetter)=>{
+    const a=avgOf(dc,fn), b=avgOf(dp,fn);
+    if(a===null||b===null||b===0) return '<b>–</b>';
+    const ch=Math.round((a-b)/b*100);
+    const good = higherBetter ? ch>0 : ch<0;
+    return '<b class="'+(ch===0?'':good?'up':'down')+'">'+(ch>0?'↑ +'+ch:ch<0?'↓ −'+Math.abs(ch):'→ 0')+' %</b>';
+  };
+  const logged=d=>d.meals.length ? sum(d.meals,'pro') : null;
+  const row=(k,v)=>'<div class="wkrow"><span>'+k+'</span><span>'+v+'</span></div>';
+  return wrap(
+    '<div class="wkbig">'+hits+' / '+total+' <span>goals · '+pct+' %</span></div>'+
+    '<div class="wkbar"><i style="width:'+pct+'%"></i></div>'+
+    row('Best day', wd(best.s)+' · '+best.h+' / '+best.n)+
+    row('Hardest day', '<b class="miss">'+wd(worst.s)+' · '+worst.h+' / '+worst.n+'</b>')+
+    row('Sleep average', (slAvg===null?'–':fmtHours(slAvg))+' <small>· '+nightsOk+' of '+sl.length+' nights at '+t.sleep+'h</small>')+
+    row('Gym', gym+' of '+t.gym+' sessions')+
+    (worstGoal ? row('Most missed', '<b class="miss">'+label(worstGoal.id)+' · '+worstGoal.miss+' of '+worstGoal.n+' days</b>') : '')+
+    row('Protein', trend(logged,true))+
+    row('Added sugar', trend(d=>d.meals.length?sum(d.meals,'sug'):null,false))+
+    row('Steps', trend(d=>d.steps||null,true))+
+    '<div class="muted" style="margin-top:6px">Last 7 days vs the 7 days before.</div>'
+  );
+}
+
 function ringsHtml(){
   const [y,m]=calMonth.split('-').map(Number);
   const first=calMonth+'-01';
@@ -1178,7 +1245,7 @@ function ringsHtml(){
   const chips='<div class="fchips">'+chipHtml('all','All','')+'</div>'+
     GOAL_GROUPS.map(grp=>'<div class="fgrp"><div class="fchips">'+
       GOALS.filter(g=>grp.ids.includes(g.id)).map(g=>chipHtml(g.id,g.label,grp.color)).join('')+'</div></div>').join('');
-  return '<section class="dark">'+
+  return weeklyHtml()+'<section class="dark">'+
     '<div class="hrow2"><button class="navbtn dk" id="calPrev">‹</button><strong>'+monthName+'</strong><button class="navbtn dk" id="calNext">›</button></div>'+
     chips+
     '<div class="rgrid">'+cells+'</div>'+
