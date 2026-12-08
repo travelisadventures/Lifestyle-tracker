@@ -59,6 +59,7 @@
   .miss { color:var(--warn); font-weight:600; }
   .hidden { display:none !important; }
   .form { display:grid; gap:8px; margin-top:10px; }
+  .star { background:none; border:0; color:#b8a13a; font-size:20px; padding:0 6px; line-height:1; }
   .x { background:none; border:0; color:var(--warn); font-size:18px; padding:0 4px; }
   .dayhead { display:flex; align-items:center; gap:8px; }
   .dayhead input { flex:1; }
@@ -167,6 +168,26 @@
   #dashSeg button[data-d="rings"].on { background:var(--green); border-color:var(--green); color:#fff; }
   #dashSeg button[data-d="work"].on { background:#4b5563; border-color:#4b5563; color:#fff; }
   #dashSeg button[data-d="calendar"] { display:none; }
+  .nls { display:grid; grid-template-columns:1fr 1fr; gap:10px 14px; }
+  .nl span { display:block; font-size:12px; color:#6b7280; }
+  .nl i { display:inline-block; width:8px; height:8px; border-radius:50%; margin-right:5px; }
+  .nl b { display:block; font-size:17px; }
+  .nl small { display:block; font-size:12px; color:#6b7280; }
+  .nseg { display:flex; gap:6px; background:#f1f3f2; border-radius:10px; padding:3px; margin-bottom:12px; }
+  .npill { flex:1; border:0; background:none; padding:6px 0; border-radius:8px; font:inherit; font-size:12px; color:#374151; }
+  .npill.on { background:#fff; box-shadow:0 1px 2px rgba(0,0,0,.1); font-weight:700; color:#0b7a70; }
+  .ngrid { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+  .ncell { border:1px solid var(--line); border-radius:12px; padding:10px 10px 8px; margin-bottom:10px; min-width:0; }
+  .ngrid .ncell { margin-bottom:0; }
+  .ncell.full { margin-bottom:10px; }
+  .nname { font-size:12px; color:#374151; display:flex; align-items:center; gap:6px; }
+  .nname i { width:8px; height:8px; border-radius:50%; display:inline-block; }
+  .nspk { display:block; width:100%; height:56px; margin:4px 0; }
+  .nspk.big { height:70px; }
+  .nval { font-size:18px; font-weight:700; }
+  .npct { font-size:12px; color:#6b7280; }
+  .nnodata { height:56px; display:flex; align-items:center; font-size:12px; color:#9ca3af; }
+  .nnote { margin-top:4px; }
 </style>
 </head>
 <body>
@@ -235,11 +256,11 @@
         <input type="number" id="steps" inputmode="numeric" placeholder="e.g. 8000" style="width:120px">
       </div>
       <div class="row">
-        <label>Post-lunch walk<small>Counts on office days</small></label>
+        <label>Post-lunch walk</label>
         <input type="checkbox" id="walk">
       </div>
       <div class="row">
-        <label>No snack<small>Office days only · Coke Zero counts</small></label>
+        <label>No snack</label>
         <input type="checkbox" id="snackFree">
       </div>
     </section>
@@ -254,16 +275,18 @@
       <div class="form">
         <input type="text" id="fName" placeholder="Food (e.g. chicken rice)" list="estList" autocomplete="off">
         <datalist id="estList"></datalist>
+        <input type="number" id="fQty" step="0.5" min="0.5" placeholder="Quantity (1 = one portion)" inputmode="decimal">
         <div class="grid2">
           <input type="number" id="fKcal" placeholder="kcal (blank = estimated)">
           <input type="number" id="fPro" placeholder="protein g">
           <input type="number" id="fFib" placeholder="fibre g">
           <input type="number" id="fSug" placeholder="added sugar g">
+          <input type="number" id="fSat" placeholder="saturated fat g">
         </div>
         <div class="grid2">
           <button class="btn" id="logMeal">Log meal</button>
-          <button class="btn ghost" id="saveMeal">Save as quick-add</button>
         </div>
+        <button class="chip" id="favToggle" aria-pressed="false" style="margin-top:8px">☆ Favourite</button>
       </div>
     </section>
 
@@ -321,7 +344,7 @@
     </section>
     <section>
       <h2>App</h2>
-      <p class="muted"><b>Version 45.</b> After an upload, if the app still shows an older number, tap Reload latest version.</p>
+      <p class="muted"><b>Version 55.</b> After an upload, if the app still shows an older number, tap Reload latest version.</p>
       <button class="btn ghost" id="reloadBtn" style="width:100%">Reload latest version</button>
     </section>
     <section>
@@ -339,6 +362,7 @@ const GOALS = [
   { id:'pro', label:'Protein' },
   { id:'fib', label:'Fibre' },
   { id:'sug', label:'Added sugar' },
+  { id:'sat', label:'Saturated fat' },
   { id:'kcal', label:'Calories' },
   { id:'snack', label:'No snack' },
   { id:'gym', label:'Gym' },
@@ -347,67 +371,187 @@ const GOALS = [
   { id:'sleep', label:'Sleep duration' }
 ];
 const EST = [
-  { name:'Chicken rice', kcal:600, pro:25, fib:2, sug:1 },
-  { name:'Char kway teow', kcal:750, pro:22, fib:3, sug:4 },
-  { name:'Wonton mee', kcal:550, pro:22, fib:3, sug:4 },
-  { name:'Laksa', kcal:650, pro:20, fib:4, sug:4 },
-  { name:'Nasi lemak', kcal:650, pro:18, fib:3, sug:4 },
-  { name:'Mee goreng', kcal:650, pro:18, fib:4, sug:8 },
-  { name:'Hainanese curry rice', kcal:700, pro:20, fib:4, sug:6 },
-  { name:'Fish soup bee hoon', kcal:400, pro:25, fib:2, sug:2 },
-  { name:'Bak kut teh', kcal:550, pro:30, fib:2, sug:2 },
-  { name:'Chicken porridge', kcal:300, pro:15, fib:1, sug:1 },
-  { name:'Roti prata', kcal:300, pro:6, fib:1, sug:2 },
-  { name:'Roti prata egg', kcal:380, pro:9, fib:1, sug:3 },
-  { name:'Economy rice (2 veg, 1 meat)', kcal:650, pro:25, fib:5, sug:4 },
-  { name:'Fried rice', kcal:650, pro:18, fib:3, sug:4 },
-  { name:'Hokkien mee', kcal:600, pro:20, fib:3, sug:4 },
-  { name:'Satay (10 sticks)', kcal:500, pro:30, fib:2, sug:6 },
-  { name:'Yong tau foo (6 pcs)', kcal:350, pro:20, fib:3, sug:3 },
-  { name:'Popiah', kcal:200, pro:6, fib:4, sug:4 },
-  { name:'Curry puff', kcal:250, pro:5, fib:2, sug:5 },
-  { name:'Chicken wings (2)', kcal:200, pro:18, fib:0, sug:1 },
-  { name:'Kaya toast', kcal:250, pro:6, fib:2, sug:12 },
-  { name:'Teh (sweet milk tea)', kcal:150, pro:3, fib:0, sug:20 },
-  { name:'Teh kosong', kcal:50, pro:1, fib:0, sug:0 },
-  { name:'Kopi (sweet)', kcal:130, pro:3, fib:0, sug:15 },
-  { name:'Milo', kcal:200, pro:6, fib:0, sug:20 },
-  { name:'Chendol', kcal:350, pro:4, fib:2, sug:30 },
-  { name:'Ice kacang', kcal:400, pro:5, fib:3, sug:40 },
-  { name:'Coke Zero', kcal:0, pro:0, fib:0, sug:0 },
-  { name:'Coke (can)', kcal:140, pro:0, fib:0, sug:35 },
-  { name:'Coffee black', kcal:5, pro:0, fib:0, sug:0 },
-  { name:'Latte (regular)', kcal:150, pro:8, fib:0, sug:12 },
-  { name:'Milk tea (bubble)', kcal:350, pro:5, fib:0, sug:35 },
-  { name:'Poke bowl (no sauce)', kcal:620, pro:33, fib:0, sug:0 },
-  { name:'Saladstop bowl (standard)', kcal:508, pro:23.7, fib:5.8, sug:0 },
-  { name:'Whey isolate shake (1 scoop, 400ml)', kcal:120, pro:25, fib:0, sug:1 },
-  { name:'Protein bar', kcal:220, pro:20, fib:4, sug:6 },
-  { name:'Greek yoghurt (150g plain)', kcal:100, pro:15, fib:0, sug:0 },
-  { name:'Oatmeal (40g dry, with water)', kcal:150, pro:5, fib:4, sug:0 },
-  { name:'Boiled egg (2)', kcal:140, pro:12, fib:0, sug:0 },
-  { name:'Chicken sandwich', kcal:400, pro:22, fib:4, sug:6 },
-  { name:'Burger (fast food)', kcal:700, pro:30, fib:3, sug:10 },
-  { name:'Pizza slice', kcal:300, pro:12, fib:2, sug:4 },
-  { name:'Pasta with tomato sauce', kcal:550, pro:18, fib:4, sug:8 },
-  { name:'Banana', kcal:105, pro:1, fib:3, sug:0 },
-  { name:'Apple', kcal:95, pro:0, fib:4, sug:0 },
-  { name:'Orange / mandarin', kcal:60, pro:1, fib:2, sug:0 },
-  { name:'Grapes (1 cup)', kcal:100, pro:1, fib:1, sug:0 },
-  { name:'Chips (small packet)', kcal:280, pro:3, fib:3, sug:0 },
-  { name:'Chocolate bar', kcal:230, pro:3, fib:2, sug:20 },
-  { name:'Biscuits (3)', kcal:150, pro:2, fib:1, sug:8 },
-  { name:'Cake slice', kcal:350, pro:4, fib:1, sug:35 },
-  { name:'Ice cream (1 scoop)', kcal:150, pro:2, fib:0, sug:14 },
-  { name:'Almonds (30g)', kcal:175, pro:6, fib:3, sug:1 }
+  { name:'Chicken rice', kcal:600, pro:25, fib:2, sug:1, sat:2.7 },
+  { name:'Char kway teow', kcal:750, pro:22, fib:3, sug:4, sat:8.3 },
+  { name:'Wonton mee', kcal:550, pro:22, fib:3, sug:4, sat:2.4 },
+  { name:'Laksa', kcal:650, pro:20, fib:4, sug:4, sat:14.4 },
+  { name:'Nasi lemak', kcal:650, pro:18, fib:3, sug:4, sat:14.4 },
+  { name:'Mee goreng', kcal:650, pro:18, fib:4, sug:8, sat:2.9 },
+  { name:'Hainanese curry rice', kcal:700, pro:20, fib:4, sug:6, sat:3.1 },
+  { name:'Fish soup bee hoon', kcal:400, pro:25, fib:2, sug:2, sat:1.8 },
+  { name:'Bak kut teh', kcal:550, pro:30, fib:2, sug:2, sat:12.2 },
+  { name:'Chicken porridge', kcal:300, pro:15, fib:1, sug:1, sat:1.3 },
+  { name:'Roti prata', kcal:300, pro:6, fib:1, sug:2, sat:6.7 },
+  { name:'Roti prata egg', kcal:380, pro:9, fib:1, sug:3, sat:8.4 },
+  { name:'Economy rice (2 veg, 1 meat)', kcal:650, pro:25, fib:5, sug:4, sat:2.9 },
+  { name:'Fried rice', kcal:650, pro:18, fib:3, sug:4, sat:14.4 },
+  { name:'Hokkien mee', kcal:600, pro:20, fib:3, sug:4, sat:2.7 },
+  { name:'Satay (10 sticks)', kcal:500, pro:30, fib:2, sug:6, sat:11.1 },
+  { name:'Yong tau foo (6 pcs)', kcal:350, pro:20, fib:3, sug:3, sat:1.6 },
+  { name:'Popiah', kcal:200, pro:6, fib:4, sug:4, sat:0.9 },
+  { name:'Curry puff', kcal:250, pro:5, fib:2, sug:5, sat:5.6 },
+  { name:'Chicken wings (2)', kcal:200, pro:18, fib:0, sug:1, sat:2.2 },
+  { name:'Kaya toast', kcal:250, pro:6, fib:2, sug:12, sat:2.8 },
+  { name:'Teh (sweet milk tea)', kcal:150, pro:3, fib:0, sug:20, sat:3.3 },
+  { name:'Teh kosong', kcal:50, pro:1, fib:0, sug:0, sat:0 },
+  { name:'Kopi (sweet)', kcal:130, pro:3, fib:0, sug:15, sat:1.4 },
+  { name:'Milo', kcal:200, pro:6, fib:0, sug:20, sat:2.2 },
+  { name:'Chendol', kcal:350, pro:4, fib:2, sug:30, sat:3.9 },
+  { name:'Ice kacang', kcal:400, pro:5, fib:3, sug:40, sat:4.4 },
+  { name:'Coke Zero', kcal:0, pro:0, fib:0, sug:0, sat:0 },
+  { name:'Coke (can)', kcal:140, pro:0, fib:0, sug:35, sat:0 },
+  { name:'Coffee black', kcal:5, pro:0, fib:0, sug:0, sat:0 },
+  { name:'Latte (regular)', kcal:150, pro:8, fib:0, sug:12, sat:3.3 },
+  { name:'Milk tea (bubble)', kcal:350, pro:5, fib:0, sug:35, sat:7.8 },
+  { name:'Poke bowl (no sauce)', kcal:620, pro:33, fib:0, sug:0, sat:6.9 },
+  { name:'Saladstop bowl (standard)', kcal:508, pro:23.7, fib:5.8, sug:0, sat:5.6 },
+  { name:'Whey isolate shake (1 scoop, 400ml)', kcal:120, pro:25, fib:0, sug:1, sat:1.3 },
+  { name:'Protein bar', kcal:220, pro:20, fib:4, sug:6, sat:4.9 },
+  { name:'Greek yoghurt (150g plain)', kcal:100, pro:15, fib:0, sug:0, sat:0.4 },
+  { name:'Oatmeal (40g dry, with water)', kcal:150, pro:5, fib:4, sug:0, sat:0 },
+  { name:'Boiled egg (2)', kcal:140, pro:12, fib:0, sug:0, sat:0.6 },
+  { name:'Chicken sandwich', kcal:400, pro:22, fib:4, sug:6, sat:8.9 },
+  { name:'Burger (fast food)', kcal:700, pro:30, fib:3, sug:10, sat:15.6 },
+  { name:'Pizza slice', kcal:300, pro:12, fib:2, sug:4, sat:6.7 },
+  { name:'Pasta with tomato sauce', kcal:550, pro:18, fib:4, sug:8, sat:6.1 },
+  { name:'Banana', kcal:105, pro:1, fib:3, sug:0, sat:0 },
+  { name:'Apple', kcal:95, pro:0, fib:4, sug:0, sat:0 },
+  { name:'Orange / mandarin', kcal:60, pro:1, fib:2, sug:0, sat:0 },
+  { name:'Grapes (1 cup)', kcal:100, pro:1, fib:1, sug:0, sat:0 },
+  { name:'Chips (small packet)', kcal:280, pro:3, fib:3, sug:0, sat:6.2 },
+  { name:'Chocolate bar', kcal:230, pro:3, fib:2, sug:20, sat:5.1 },
+  { name:'Biscuits (3)', kcal:150, pro:2, fib:1, sug:8, sat:3.3 },
+  { name:'Cake slice', kcal:350, pro:4, fib:1, sug:35, sat:7.8 },
+  { name:'Ice cream (1 scoop)', kcal:150, pro:2, fib:0, sug:14, sat:3.3 },
+  { name:'Almonds (30g)', kcal:175, pro:6, fib:3, sug:1, sat:3.9 },
+  { name:'Chicken noodle soup', kcal:450, pro:25, fib:3, sug:3, sat:2 },
+  { name:'Chicken chop with rice', kcal:800, pro:35, fib:3, sug:8, sat:17.8 },
+  { name:'Fish and chips', kcal:900, pro:30, fib:4, sug:3, sat:20 },
+  { name:'Chicken biryani', kcal:750, pro:30, fib:4, sug:4, sat:8.3 },
+  { name:'Coconut water', kcal:90, pro:1, fib:0, sug:0, sat:0 },
+  { name:'Iced lemon tea', kcal:200, pro:0, fib:0, sug:40, sat:2.2 },
+  { name:'Green tea latte', kcal:150, pro:8, fib:0, sug:15, sat:3.3 },
+  { name:'Cappuccino', kcal:120, pro:7, fib:0, sug:10, sat:2.7 },
+  { name:'Flat white (regular)', kcal:150, pro:8, fib:0, sug:12, sat:3.3 },
+  { name:'Mocha', kcal:280, pro:9, fib:1, sug:30, sat:6.2 },
+  { name:'Sprite / 7up (can)', kcal:140, pro:0, fib:0, sug:36, sat:0 },
+  { name:'Fanta (can)', kcal:150, pro:0, fib:0, sug:38, sat:0 },
+  { name:'Pepsi Max / Coke No Sugar', kcal:0, pro:0, fib:0, sug:0, sat:0 },
+  { name:'Water', kcal:0, pro:0, fib:0, sug:0, sat:0 },
+  { name:'Sparkling water', kcal:0, pro:0, fib:0, sug:0, sat:0 },
+  { name:'Beer (1 can 330ml)', kcal:150, pro:1, fib:0, sug:0, sat:0 },
+  { name:'Wine (1 glass 150ml)', kcal:125, pro:0, fib:0, sug:1, sat:0 },
+  { name:'Nuts (30g mixed)', kcal:180, pro:5, fib:2, sug:1, sat:4 },
+  { name:'Popcorn (small bag)', kcal:150, pro:3, fib:3, sug:1, sat:3.3 },
+  { name:'Cookies (2)', kcal:200, pro:2, fib:1, sug:12, sat:4.4 },
+  { name:'Croissant', kcal:280, pro:5, fib:1, sug:8, sat:6.2 },
+  { name:'Muffin', kcal:400, pro:6, fib:2, sug:30, sat:8.9 },
+  { name:'Dim sum (3 pcs, har gow / siew mai)', kcal:250, pro:12, fib:2, sug:2, sat:2.8 },
+  { name:'Char siew bao (1)', kcal:250, pro:8, fib:1, sug:8, sat:5.6 },
+  { name:'Dumplings (6 pcs)', kcal:300, pro:15, fib:2, sug:2, sat:3.3 },
+  { name:'Tuna sandwich', kcal:350, pro:20, fib:3, sug:5, sat:7.8 },
+  { name:'Sushi (6 pcs)', kcal:350, pro:18, fib:2, sug:5, sat:1.6 },
+  { name:'Sashimi (8 pcs)', kcal:200, pro:30, fib:0, sug:0, sat:0 },
+  { name:'Salmon teriyaki bowl', kcal:650, pro:30, fib:3, sug:15, sat:7.2 },
+  { name:'Tofu (100g)', kcal:80, pro:8, fib:0, sug:1, sat:0.4 },
+  { name:'Edamame (100g)', kcal:120, pro:11, fib:4, sug:2, sat:0.5 },
+  { name:'White rice (1 bowl, 150g)', kcal:200, pro:4, fib:1, sug:0, sat:0 },
+  { name:'Brown rice (1 bowl, 150g)', kcal:210, pro:5, fib:3, sug:0, sat:0 },
+  { name:'Wholemeal bread (2 slices)', kcal:180, pro:8, fib:6, sug:4, sat:0.8 },
+  { name:'Pasta cooked (1 cup)', kcal:220, pro:8, fib:3, sug:1, sat:1 },
+  { name:'Steamed fish with rice', kcal:500, pro:35, fib:2, sug:1, sat:2.2 },
+  { name:'Grilled chicken breast (150g)', kcal:250, pro:40, fib:0, sug:0, sat:1.1 },
+  { name:'Salmon fillet (150g)', kcal:310, pro:32, fib:0, sug:0, sat:3.4 },
+  { name:'Beef steak (150g)', kcal:400, pro:38, fib:0, sug:0, sat:8.9 },
+  { name:'Pork chop (150g)', kcal:450, pro:35, fib:0, sug:3, sat:10 },
+  { name:'Greek salad', kcal:300, pro:10, fib:4, sug:3, sat:3.3 },
+  { name:'Caesar salad', kcal:450, pro:18, fib:4, sug:4, sat:10 },
+  { name:'Yakult (1 bottle)', kcal:50, pro:1, fib:0, sug:9, sat:0.6 },
+  { name:'Egg sandwich', kcal:320, pro:14, fib:2, sug:4, sat:7.1 },
+  { name:'Cereal with milk (40g)', kcal:250, pro:10, fib:3, sug:8, sat:5.6 },
+  { name:'Muesli with yoghurt (50g)', kcal:300, pro:12, fib:4, sug:10, sat:6.7 },
+  { name:'Chocolate milk (250ml)', kcal:200, pro:8, fib:0, sug:22, sat:4.4 },
+  { name:'Milk (250ml)', kcal:150, pro:8, fib:0, sug:0, sat:3.3 },
+  { name:'Soy milk unsweetened (250ml)', kcal:80, pro:7, fib:1, sug:0, sat:1.8 },
+  { name:'Croque monsieur', kcal:500, pro:22, fib:3, sug:4, sat:11.1 },
+  { name:'Quiche lorraine (1 slice)', kcal:400, pro:13, fib:2, sug:3, sat:8.9 },
+  { name:'Steak frites', kcal:850, pro:40, fib:4, sug:3, sat:18.9 },
+  { name:'Beef bourguignon with potatoes', kcal:650, pro:35, fib:4, sug:5, sat:14.4 },
+  { name:'Ratatouille (1 bowl)', kcal:180, pro:4, fib:5, sug:8, sat:2 },
+  { name:'Gratin dauphinois', kcal:350, pro:8, fib:3, sug:2, sat:7.8 },
+  { name:'Salade niçoise', kcal:450, pro:25, fib:5, sug:4, sat:5 },
+  { name:'Baguette with ham and butter', kcal:380, pro:14, fib:3, sug:3, sat:8.4 },
+  { name:'Baguette with cheese', kcal:400, pro:15, fib:3, sug:3, sat:8.9 },
+  { name:'Pain au chocolat', kcal:330, pro:6, fib:2, sug:12, sat:7.3 },
+  { name:'Galette (ham and cheese crepe)', kcal:450, pro:18, fib:3, sug:3, sat:10 },
+  { name:'Sugar crepe', kcal:350, pro:6, fib:2, sug:18, sat:7.8 },
+  { name:'French fries (regular portion)', kcal:350, pro:4, fib:4, sug:0, sat:7.8 },
+  { name:'Omelette (2 eggs)', kcal:250, pro:18, fib:0, sug:1, sat:5.6 },
+  { name:'Scrambled eggs (2 eggs with butter)', kcal:300, pro:18, fib:0, sug:1, sat:6.7 },
+  { name:'Risotto (1 plate)', kcal:600, pro:18, fib:2, sug:2, sat:13.3 },
+  { name:'Lasagne (1 portion)', kcal:600, pro:30, fib:4, sug:8, sat:13.3 },
+  { name:'Spaghetti carbonara', kcal:700, pro:25, fib:3, sug:3, sat:15.6 },
+  { name:'Spaghetti bolognese', kcal:650, pro:30, fib:5, sug:8, sat:14.4 },
+  { name:'Margherita pizza (1 slice)', kcal:280, pro:11, fib:2, sug:4, sat:6.2 },
+  { name:'Pad thai', kcal:650, pro:20, fib:4, sug:15, sat:7.2 },
+  { name:'Thai green curry with rice', kcal:700, pro:25, fib:4, sug:6, sat:3.1 },
+  { name:'Pho bo (beef noodle soup)', kcal:450, pro:25, fib:3, sug:3, sat:10 },
+  { name:'Ramen (pork bowl)', kcal:650, pro:25, fib:3, sug:5, sat:2.9 },
+  { name:'Bibimbap', kcal:650, pro:25, fib:6, sug:8, sat:14.4 },
+  { name:'Tikka masala with rice', kcal:800, pro:35, fib:5, sug:8, sat:17.8 },
+  { name:'Dal with rice', kcal:550, pro:20, fib:8, sug:3, sat:2.4 },
+  { name:'Butter chicken with rice', kcal:750, pro:35, fib:4, sug:8, sat:16.7 },
+  { name:'Tacos (2, chicken or beef)', kcal:450, pro:25, fib:4, sug:3, sat:10 },
+  { name:'Burrito bowl (chicken)', kcal:750, pro:40, fib:10, sug:5, sat:3.3 },
+  { name:'Falafel wrap', kcal:500, pro:16, fib:7, sug:4, sat:2.2 },
+  { name:'Hummus with pita (1 serving)', kcal:350, pro:10, fib:5, sug:2, sat:1.6 },
+  { name:'Chicken kebab wrap', kcal:650, pro:35, fib:4, sug:6, sat:14.4 },
+  { name:'Shawarma plate', kcal:800, pro:40, fib:5, sug:6, sat:17.8 },
+  { name:'Moussaka (1 portion)', kcal:600, pro:25, fib:5, sug:6, sat:13.3 },
+  { name:'Sausage and mash', kcal:750, pro:25, fib:5, sug:5, sat:16.7 },
+  { name:'Roast chicken with potatoes (1/4)', kcal:650, pro:40, fib:4, sug:2, sat:14.4 },
+  { name:'Caesar wrap', kcal:550, pro:25, fib:4, sug:4, sat:12.2 },
+  { name:'Pancakes with maple syrup (3)', kcal:550, pro:9, fib:2, sug:30, sat:12.2 },
+  { name:'Waffles with maple syrup', kcal:500, pro:8, fib:2, sug:25, sat:11.1 },
+  { name:'Porridge with milk and honey', kcal:350, pro:12, fib:6, sug:12, sat:7.8 },
+  { name:'Granola bar', kcal:200, pro:4, fib:3, sug:10, sat:4.4 },
+  { name:'Brioche', kcal:350, pro:7, fib:2, sug:12, sat:7.8 },
+  { name:'Macarons (3)', kcal:250, pro:2, fib:1, sug:30, sat:5.6 },
+  { name:'Tiramisu (1 portion)', kcal:450, pro:7, fib:1, sug:30, sat:10 },
+  { name:'Crème brûlée', kcal:350, pro:5, fib:0, sug:28, sat:7.8 },
+  { name:'Apple pie (1 slice)', kcal:400, pro:4, fib:3, sug:25, sat:0 },
+  { name:'Chocolate mousse', kcal:300, pro:5, fib:1, sug:25, sat:6.7 },
+  { name:'Gelato (1 scoop)', kcal:150, pro:2, fib:0, sug:16, sat:3.3 },
+  { name:'Espresso', kcal:5, pro:0, fib:0, sug:0, sat:0 },
+  { name:'Americano', kcal:10, pro:0, fib:0, sug:0, sat:0 },
+  { name:'Hot chocolate (250ml)', kcal:250, pro:8, fib:2, sug:25, sat:5.6 },
+  { name:'Orange juice (250ml, fresh)', kcal:110, pro:2, fib:0, sug:0, sat:0 },
+  { name:'Apple juice (250ml)', kcal:115, pro:0, fib:0, sug:0, sat:0 },
+  { name:'Fruit smoothie (400ml)', kcal:250, pro:4, fib:4, sug:0, sat:0 },
+  { name:'Kombucha (250ml)', kcal:60, pro:0, fib:0, sug:5, sat:0 },
+  { name:'Lemonade (250ml)', kcal:100, pro:0, fib:0, sug:25, sat:0 },
+  { name:'Tonic water (250ml)', kcal:85, pro:0, fib:0, sug:22, sat:0 },
+  { name:'Gin and tonic', kcal:200, pro:0, fib:0, sug:15, sat:0 },
+  { name:'Mojito', kcal:180, pro:0, fib:0, sug:20, sat:0 },
+  { name:'Whisky (40ml)', kcal:90, pro:0, fib:0, sug:0, sat:0 },
+  { name:'White wine (1 glass 150ml)', kcal:120, pro:0, fib:0, sug:1, sat:0 },
+  { name:'Champagne (1 glass 120ml)', kcal:90, pro:0, fib:0, sug:1, sat:0 },
+  { name:'Cider (330ml)', kcal:150, pro:0, fib:0, sug:25, sat:0 },
+  { name:'Cocktail (sweet, 1)', kcal:220, pro:0, fib:0, sug:25, sat:0 },
+  { name:'Ginger beer (330ml)', kcal:130, pro:0, fib:0, sug:30, sat:0 },
+  { name:'Energy drink (250ml)', kcal:110, pro:1, fib:0, sug:27, sat:0 },
+  { name:'Iced coffee (sweet, 400ml)', kcal:150, pro:3, fib:0, sug:25, sat:1.7 },
+  { name:'Black tea (no sugar)', kcal:2, pro:0, fib:0, sug:0, sat:0 },
+  { name:'Herbal tea', kcal:2, pro:0, fib:0, sug:0, sat:0 },
+  { name:'Oat latte', kcal:130, pro:3, fib:2, sug:8, sat:2.9 },
 ];
 const DEFAULT_SAVED = [
-  { name:'Saladstop bowl (standard)', kcal:508, pro:23.7, fib:5.8, sug:0, est:false },
-  { name:'Poke bowl (no sauce)', kcal:620, pro:33, fib:0, sug:0, est:true },
-  { name:'Whey isolate shake (1 scoop, 400ml)', kcal:120, pro:25, fib:0, sug:1, est:true },
-  { name:'Coke Zero', kcal:0, pro:0, fib:0, sug:0, est:false }
+  { name:'Saladstop bowl (standard)', kcal:508, pro:23.7, fib:5.8, sug:0, sat:5.6, est:false },
+  { name:'Poke bowl (no sauce)', kcal:620, pro:33, fib:0, sug:0, sat:6.9, est:true },
+  { name:'Whey isolate shake (1 scoop, 400ml)', kcal:120, pro:25, fib:0, sug:1, sat:1.3, est:true },
+  { name:'Coke Zero', kcal:0, pro:0, fib:0, sug:0, sat:0, est:false }
 ];
-const DEFAULT_TARGETS = { kcal:2000, pro:125, fib:25, sug:25, bed:'00:00', steps:8000, gym:4, sleep:8 };
+const DEFAULT_TARGETS = { kcal:2000, pro:125, fib:25, sug:25, sat:22, bed:'00:00', steps:8000, gym:4, sleep:8 };
 
 let state = load();
 state.targets = Object.assign(JSON.parse(JSON.stringify(DEFAULT_TARGETS)), state.targets||{});
@@ -482,21 +626,22 @@ function evalGoal(d,id){
     case 'pro': return m.length ? sum(m,'pro')>=t.pro : null;
     case 'fib': return m.length ? sum(m,'fib')>=t.fib : null;
     case 'sug': return m.length ? sum(m,'sug')<=t.sug : null;
+    case 'sat': return m.length && m.some(x=>x.sat!==undefined) ? sum(m,'sat')<=t.sat : null;
     case 'kcal': return m.length ? sum(m,'kcal')<=t.kcal : null;
   }
   return null;
 }
 
 // ----- Estimates -----
-function lookupEst(name){ const n=name.trim().toLowerCase(); return EST.find(e=>e.name.toLowerCase()===n) || null; }
+function lookupEst(name){ const n=name.trim().toLowerCase(); return state.saved.find(m=>m.name.toLowerCase()===n) || EST.find(e=>e.name.toLowerCase()===n) || null; }
 function fallbackEst(name){
   const n=name.toLowerCase();
-  if(/fruit|apple|banana|orange|mandarin|grape|mango|berry/.test(n)) return {kcal:90,pro:1,fib:3,sug:0};
-  if(/drink|juice|tea|teh|coffee|kopi|latte|soda|cola|milk|shake/.test(n)) return {kcal:150,pro:3,fib:0,sug:15};
-  if(/salad|bowl|vegetable|veg/.test(n)) return {kcal:450,pro:20,fib:5,sug:4};
-  if(/rice|noodle|mee|bee hoon|prata|pasta|fried/.test(n)) return {kcal:550,pro:18,fib:3,sug:4};
-  if(/snack|chips|biscuit|cookie|chocolate|cake|candy|sweet/.test(n)) return {kcal:250,pro:3,fib:2,sug:15};
-  return {kcal:450,pro:20,fib:3,sug:4};
+  if(/fruit|apple|banana|orange|mandarin|grape|mango|berry/.test(n)) return {kcal:90,pro:1,fib:3,sug:0,sat:0};
+  if(/drink|juice|tea|teh|coffee|kopi|latte|soda|cola|milk|shake/.test(n)) return {kcal:150,pro:3,fib:0,sug:15,sat:3};
+  if(/salad|bowl|vegetable|veg/.test(n)) return {kcal:450,pro:20,fib:5,sug:4,sat:4};
+  if(/rice|noodle|mee|bee hoon|prata|pasta|fried/.test(n)) return {kcal:550,pro:18,fib:3,sug:4,sat:5};
+  if(/snack|chips|biscuit|cookie|chocolate|cake|candy|sweet/.test(n)) return {kcal:250,pro:3,fib:2,sug:15,sat:8};
+  return {kcal:450,pro:20,fib:3,sug:4,sat:4};
 }
 
 // ----- Entry -----
@@ -518,7 +663,7 @@ function renderEntry(){
   $('bed').value=d.bed;
   $('wake').value=d.wake||'';
   const sh=sleepHours(d);
-  $('sleepStatus').innerHTML = sh===null ? '<span class="muted">Needs bedtime the day before + wake-up</span>' : (sh>=targetsFor(dayDate(d)).sleep?'<span class="ok">'+fmtHours(sh)+'</span>':'<span class="miss">'+fmtHours(sh)+'</span>');
+  $('sleepStatus').innerHTML = sh===null ? '<span class="muted">Needs bedtime the day before + wake-up</span>' : ('Last night you slept <b class="'+(sh>=targetsFor(dayDate(d)).sleep?'ok':'miss')+'">'+fmtHours(sh)+'</b>');
   $('bedStatus').innerHTML = d.bed ? (bedOk(d.bed,dayDate(d))?'<span class="ok">On track</span>':'<span class="miss">After target</span>') : '<span class="muted">Not logged</span>';
   $('walk').checked=!!d.walk;
   document.querySelectorAll('.locbtn').forEach(b=>b.classList.toggle('on', b.dataset.loc==='home' ? (locOf(d)==='home'||locOf(d)==='weekend') : locOf(d)===b.dataset.loc));
@@ -528,30 +673,32 @@ function renderEntry(){
   $('gymOther').value = (d.gym && !PRESETS.includes(d.gymType)) ? d.gymType : '';
 
   const t=targetsFor(dayDate(d));
-  const k=sum(d.meals,'kcal'), p=sum(d.meals,'pro'), f=sum(d.meals,'fib'), s=sum(d.meals,'sug');
+  const k=sum(d.meals,'kcal'), p=sum(d.meals,'pro'), f=sum(d.meals,'fib'), s=sum(d.meals,'sug'), sa=sum(d.meals,'sat');
   $('totals').innerHTML =
     barRow('Calories', k, t.kcal, true, 'kcal') +
     barRow('Protein', p, t.pro, false, 'g') +
     barRow('Fibre', f, t.fib, false, 'g') +
-    barRow('Added sugar', s, t.sug, true, 'g');
+    barRow('Added sugar', s, t.sug, true, 'g') +
+    barRow('Saturated fat', sa, t.sat, true, 'g');
 
   const mealsEl=$('meals');
   mealsEl.innerHTML = d.meals.length ? '' : '<div class="muted">No meals logged for this day.</div>';
   d.meals.forEach((m,i)=>{
     const row=document.createElement('div'); row.className='meal';
-    row.innerHTML='<span>'+escapeHtml(m.name)+'<br><small class="muted" style="white-space:nowrap">'+Math.round(m.kcal)+' kcal · P '+fmt(m.pro)+' g · F '+fmt(m.fib)+' g · S '+fmt(m.sug)+' g</small></span><button class="x" aria-label="Remove">✕</button>';
+    row.innerHTML='<span>'+escapeHtml(m.name)+'<br><small class="muted" style="white-space:nowrap">'+Math.round(m.kcal)+' kcal · P '+fmt(m.pro)+' g · F '+fmt(m.fib)+' g · S '+fmt(m.sug)+' g'+(m.sat!==undefined?' · Sat '+fmt(m.sat)+' g':'')+'</small></span><button class="x" aria-label="Remove">✕</button>';
     row.querySelector('.x').onclick=()=>{ d.meals.splice(i,1); save(); render(); };
     mealsEl.appendChild(row);
   });
 
   const chips=$('savedChips'); chips.innerHTML='';
-  state.saved.forEach(m=>{
+  state.saved.filter(m=>m.fav!==false).forEach(m=>{
     const b=document.createElement('button'); b.className='chip'; b.textContent=m.name;
-    b.onclick=()=>{ day(currentDate).meals.push({name:m.name,kcal:m.kcal,pro:m.pro,fib:m.fib,sug:m.sug,est:m.est}); save(); render(); };
+    b.onclick=()=>{ day(currentDate).meals.push({name:m.name,kcal:m.kcal,pro:m.pro,fib:m.fib,sug:m.sug,sat:m.sat,est:m.est}); save(); render(); };
     chips.appendChild(b);
   });
 
   const dl=$('estList'); dl.innerHTML='';
+  state.saved.forEach(m=>{ const o=document.createElement('option'); o.value=m.name; dl.appendChild(o); });
   EST.forEach(e=>{ const o=document.createElement('option'); o.value=e.name; dl.appendChild(o); });
 
   const res=GOALS.filter(g=>countedIds().includes(g.id)).map(g=>evalGoal(d,g.id)).filter(v=>v!==null);
@@ -583,7 +730,7 @@ function renderSummary(d){
   const all=GOALS.filter(g=>countedIds().includes(g.id)).map(g=>({g, v:evalGoal(d,g.id)}));
   const logged=all.filter(r=>r.v!==null);
   const hit=logged.filter(r=>r.v).length;
-  const k=sum(d.meals,'kcal'), p=sum(d.meals,'pro'), f=sum(d.meals,'fib'), s=sum(d.meals,'sug');
+  const k=sum(d.meals,'kcal'), p=sum(d.meals,'pro'), f=sum(d.meals,'fib'), s=sum(d.meals,'sug'), sa=sum(d.meals,'sat');
   const svgMark=(kind,col)=>{
     const paths={ check:'<path d="M3 8.5l3.2 3.2L13 4.8"/>', cross:'<path d="M4 4l8 8M12 4l-8 8"/>', dash:'<path d="M4 8h8"/>' };
     return '<svg viewBox="0 0 16 16" width="18" height="18" aria-hidden="true" style="display:inline-block;vertical-align:middle;flex:none" fill="none" stroke="'+col+'" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">'+paths[kind]+'</svg>';
@@ -647,7 +794,7 @@ function renderSummary(d){
     const count = lg.length ? lg.filter(r=>r.v).length+' of '+lg.length : 'not logged';
     let extra='';
     if(G.totals) extra='<div class="dtl">'+
-        tl('Calories',k,t.kcal,true,'kcal','#0b7a70','kcal')+tl('Protein',p,t.pro,false,'g','#0b7a70','pro')+tl('Fibre',f,t.fib,false,'g','#0b7a70','fib')+tl('Added sugar',s,t.sug,true,'g','#0b7a70','sug')+'</div>';
+        tl('Calories',k,t.kcal,true,'kcal','#0b7a70','kcal')+tl('Protein',p,t.pro,false,'g','#0b7a70','pro')+tl('Fibre',f,t.fib,false,'g','#0b7a70','fib')+tl('Added sugar',s,t.sug,true,'g','#0b7a70','sug')+tl('Saturated fat',sa,t.sat,true,'g','#0b7a70','sat')+'</div>';
     return '<div class="grp card" style="border-left-color:'+G.col+'"><div class="gh" style="color:'+G.col+'"><span class="gname">'+G.icon+'<span>'+G.name+'</span></span><span>'+count+'</span></div>'+
            metricsFor(G)+'<div class="dgl">'+rows+'</div>'+extra+'</div>';
   }).join('');
@@ -688,13 +835,13 @@ function renderDash(){
   else { body.innerHTML=ringsHtml(); bindCalendar(); }
 }
 
-const NUT = ['kcal','pro','fib','sug'];
+const NUT = ['kcal','pro','fib','sug','sat'];
 function nutInfo(d,id){
   const t=targetsFor(dayDate(d));
   const target=t[id];
   const logged=d.meals.length>0;
-  const v=sum(d.meals,id==='kcal'?'kcal':id==='pro'?'pro':id==='fib'?'fib':'sug');
-  const isMax=(id==='kcal'||id==='sug');
+  const v=sum(d.meals,id);
+  const isMax=(id==='kcal'||id==='sug'||id==='sat');
   return { logged, v, target, isMax, diff:v-target, pct: target ? v/target*100 : 0, over: isMax && v>target };
 }
 function nutDelta(i){
@@ -879,35 +1026,51 @@ function sleepHtml(){
   return pickerHtml('sleep',[['dur','Duration'],['bed','Bedtime']],slpPick)+(slpPick==='bed'?bedSec:durSec);
 }
 
+let nutPeriod='3M';
+const NUT_PERIODS=[{k:'1S',label:'1 week',days:7,step:1,unit:'day'},{k:'1M',label:'1 month',days:30,step:1,unit:'day'},{k:'3M',label:'3 months',days:91,step:7,unit:'week'},{k:'1A',label:'1 year',days:365,step:30,unit:'month'}];
+const NUT_LABEL={kcal:'Calories',pro:'Protein',fib:'Fibre',sug:'Added sugar',sat:'Saturated fat'};
+const NUT_COLOR={kcal:'#084c46',pro:'#0b7a70',fib:'#2aa198',sug:'#6cc4b8',sat:'#9fd8e0'};
+document.addEventListener('click',e=>{
+  const b=e.target.closest && e.target.closest('[data-np]');
+  if(b){ nutPeriod=b.dataset.np; render(); }
+});
 function nutriHtml(){
-  const dates=lastDates(linePeriod);
+  const P=NUT_PERIODS.find(x=>x.k===nutPeriod)||NUT_PERIODS[2];
+  const dates=lastDates(P.days);
   const data=dates.map(dayData);
-  const defs=[
-    {id:'kcal', name:'Calories', color:'#0F8B7D'},
-    {id:'pro', name:'Protein', color:'#E0A526'},
-    {id:'fib', name:'Fibre', color:'#6AA84F'},
-    {id:'sug', name:'Added sugar', color:'#C8553D'}
-  ];
-  const series=defs.map(df=>({
-    ...df,
-    vals: data.map(d=>{
-      if(df.id==='snack') return (touched(d) && !NOT_COUNTED.includes(locOf(d))) ? (d.snackFree?0:100) : null;
-      const i=nutInfo(d,df.id); return i.logged ? Math.round(i.pct) : null;
-    })
-  }));
-  const maxV=Math.max(120, ...series.flatMap(s=>s.vals.filter(v=>v!==null)));
-  const yMax=Math.ceil(maxV/10)*10;
-  const chart=lineChart({dates, series, yMin:0, yMax, fmt:v=>Math.round(v)+'%', refs:[{v:100,color:'#8e8e93'}]});
-  const legend=series.map(s=>{
-    const n=s.vals.filter(v=>v!==null).length;
-    let txt;
-    if(s.id==='snack') txt = n ? s.vals.filter(v=>v===100).length+' of '+n+' days' : '–';
-    else { const avg=meanOf(s.vals), sd=sdOf(s.vals); txt = avg===null ? '–' : 'avg '+Math.round(avg)+'% · ±'+Math.round(sd||0)+'%'; }
-    return '<div class="lg"><i style="background:'+s.color+'"></i><span>'+s.name+'</span><b>'+txt+'</b></div>';
-  }).join('');
-  return '<section><h2>Nutrition, last '+linePeriod+' days</h2>'+chart+
-    '<div class="muted" style="margin:6px 0 4px">Each line is % of your target. Grey line = 100%.</div>'+
-    '<div class="lgs">'+legend+'</div></section>';
+  const t=targetsFor(todayStr());
+  const bucket=id=>{
+    const v=data.map(d=>{ const i=nutInfo(d,id); return i.logged ? i.v : null; });
+    const out=[];
+    for(let s=0;s<v.length;s+=P.step){
+      const ch=v.slice(s,s+P.step).filter(x=>x!==null);
+      out.push(ch.length ? ch.reduce((a,b)=>a+b,0)/ch.length : null);
+    }
+    return out;
+  };
+  const avgOf=arr=>{ const f=arr.filter(x=>x!==null); return f.length ? f.reduce((a,b)=>a+b,0)/f.length : null; };
+  const W=160, H=56, PAD=4;
+  const spark=(vals,target,color,big)=>{
+    const nums=vals.filter(x=>x!==null);
+    if(!nums.length) return '<div class="nnodata">No data yet</div>';
+    const max=Math.max(target*1.1,...nums);
+    const y=v=>H-PAD-(v/max)*(H-2*PAD);
+    const n=vals.length;
+    const pts=vals.map((v,i)=>v===null?null:(PAD+i*(W-2*PAD)/Math.max(1,n-1)).toFixed(1)+','+y(v).toFixed(1)).filter(Boolean).join(' ');
+    return '<svg viewBox="0 0 '+W+' '+H+'" preserveAspectRatio="none" class="nspk'+(big?' big':'')+'"><line x1="0" x2="'+W+'" y1="'+y(target)+'" y2="'+y(target)+'" stroke="#9ca3af" stroke-dasharray="3 3"/><polyline fill="none" stroke="'+color+'" stroke-width="2" points="'+pts+'"/></svg>';
+  };
+  const cell=(id,vals,target,unit,big)=>{
+    const a=avgOf(vals);
+    const val = a===null ? '–' : Math.round(a)+' '+unit;
+    const pct = a===null ? '' : '<div class="npct">'+Math.round(a/target*100)+' % of '+target+' '+unit+'</div>';
+    return '<div class="ncell'+(big?' full':'')+'"><div class="nname"><i style="background:'+NUT_COLOR[id]+'"></i>'+NUT_LABEL[id]+'</div>'+spark(vals,target,NUT_COLOR[id],big)+'<div class="nval">'+val+'</div>'+pct+'</div>';
+  };
+  const pills=NUT_PERIODS.map(x=>'<button class="npill'+(x.k===P.k?' on':'')+'" data-np="'+x.k+'">'+x.label+'</button>').join('');
+  const grid=['pro','fib','sug','sat'].map(id=>cell(id,bucket(id),t[id],'g',false)).join('');
+  return '<section><h2>Nutrition</h2><div class="nseg">'+pills+'</div>'+
+    cell('kcal',bucket('kcal'),t.kcal,'kcal',true)+
+    '<div class="ngrid">'+grid+'</div>'+
+    '<div class="muted nnote">'+(P.step>1 ? 'Each point = average per '+P.unit+'.' : 'One point per day.')+' Dashed line = target.</div></section>';
 }
 
 function bindCalendar(){
@@ -920,10 +1083,10 @@ function bindCalendar(){
 // ----- Ring calendar (Dashboard default) -----
 function ringFractions(d){
   if(!touched(d)) return {a:0,n:0,s:0};
-  const a = NOT_COUNTED.includes(locOf(d)) ? (d.gym?1:0) : ((d.gym?1:0)+(d.walk?1:0))/2;
-  const nut=['pro','fib','sug','kcal'].map(id=>evalGoal(d,id)).filter(v=>v!==null);
-  const n = nut.length ? nut.filter(v=>v).length/nut.length : 0;
-  const s = bedOk(d.bed,dayDate(d)) ? 1 : 0;
+  const frac=ids=>{ const v=ids.map(id=>evalGoal(d,id)).filter(x=>x!==null); return v.length ? v.filter(x=>x).length/v.length : 0; };
+  const a = frac(['gym','walk','steps']);
+  const n = frac(['pro','fib','sug','kcal','sat']);
+  const s = frac(['bed','sleep']);
   return {a,n,s};
 }
 function countedIds(){ return Array.isArray(state.counted) ? state.counted : GOALS.map(g=>g.id); }
@@ -940,13 +1103,13 @@ function ringSvg(r){
   });
   return out+'</svg>';
 }
-const LIGHT_COLOR = { bed:'#0a84ff', gym:'#8e3bd6', walk:'#8e3bd6', pro:'#0b7a70', fib:'#0b7a70', sug:'#0b7a70', kcal:'#0b7a70', snack:'#0b7a70' };
-const GOAL_COLOR = { bed:'#3fd0ff', gym:'#bf5af2', walk:'#bf5af2', pro:'#14b8a6', fib:'#14b8a6', sug:'#14b8a6', kcal:'#14b8a6', snack:'#14b8a6' };
+const LIGHT_COLOR = { bed:'#0a84ff', gym:'#8e3bd6', walk:'#8e3bd6', pro:'#0b7a70', fib:'#0b7a70', sug:'#0b7a70', kcal:'#0b7a70', snack:'#0b7a70', sat:'#0b7a70' };
+const GOAL_COLOR = { bed:'#0a84ff', sleep:'#0a84ff', gym:'#8e3bd6', walk:'#8e3bd6', steps:'#8e3bd6', pro:'#0b7a70', fib:'#0b7a70', sug:'#0b7a70', kcal:'#0b7a70', snack:'#0b7a70', sat:'#0b7a70' };
 function filterDot(d){
   const v=evalGoal(d,calFilter);
   if(v===null) return '<span class="fdot"></span>';
   const c=GOAL_COLOR[calFilter] || '#fff';
-  return '<span class="fdot" style="color:'+(v?c:'#8e8e93')+'">'+(v?'✓':'✗')+'</span>';
+  return '<span class="fdot" style="color:'+(v?c:'#8e8e93')+';font-weight:900;font-size:22px;line-height:1">'+(v?'✓':'✕')+'</span>';
 }
 function ringsHtml(){
   const [y,m]=calMonth.split('-').map(Number);
@@ -992,6 +1155,7 @@ function goalWording(id){
     pro:'More protein (target g / day)',
     fib:'More fibre (target g / day)',
     sug:'Less added sugar (max g / day)',
+    sat:'Less saturated fat (max g / day)',
     kcal:'Less calories (max kcal / day)',
     snack:'No snack (office days)',
     gym:'Gym at least n times per week',
@@ -1003,9 +1167,9 @@ function goalWording(id){
 const GOAL_GROUPS = [
   { name:'Sleep', color:'#0a84ff', dot:'#3fd0ff', ids:['bed','sleep'] },
   { name:'Sport', color:'#8e3bd6', dot:'#bf5af2', ids:['gym','walk','steps'] },
-  { name:'Food', color:'#0b7a70', dot:'#14b8a6', ids:['pro','fib','sug','kcal','snack'] }
+  { name:'Food', color:'#0b7a70', dot:'#14b8a6', ids:['pro','fib','sug','sat','kcal','snack'] }
 ];
-const TARGET_INPUT = { bed:'tBed', kcal:'tKcal', pro:'tPro', fib:'tFib', sug:'tSug', steps:'tSteps', gym:'tGym', sleep:'tSleep' };
+const TARGET_INPUT = { bed:'tBed', kcal:'tKcal', pro:'tPro', fib:'tFib', sug:'tSug', sat:'tSat', steps:'tSteps', gym:'tGym', sleep:'tSleep' };
 function renderSettings(){
   const t=state.targets;
   const gl=$('goalList'); gl.innerHTML='';
@@ -1035,9 +1199,10 @@ function renderSettings(){
   const el=$('savedList'); el.innerHTML='';
   state.saved.forEach((m,i)=>{
     const row=document.createElement('div'); row.className='row';
-    row.innerHTML='<label>'+escapeHtml(m.name)+'<small>'+Math.round(m.kcal)+' kcal · P '+fmt(m.pro)+' g · F '+fmt(m.fib)+' g · S '+fmt(m.sug)+' g'+'</small></label>'+
-      '<button class="btn ghost small edit">Edit</button><button class="x" aria-label="Delete">✕</button>';
+    row.innerHTML='<label>'+escapeHtml(m.name)+'<small>'+Math.round(m.kcal)+' kcal · P '+fmt(m.pro)+' g · F '+fmt(m.fib)+' g · S '+fmt(m.sug)+' g'+(m.sat!==undefined?' · Sat '+fmt(m.sat)+' g':'')+'</small></label>'+
+      '<button class="star" aria-label="Favourite">'+(m.fav!==false?'★':'☆')+'</button><button class="btn ghost small edit">Edit</button><button class="x" aria-label="Delete">✕</button>';
     row.querySelector('.x').onclick=()=>{ state.saved.splice(i,1); if(editingSaved===i) editingSaved=-1; save(); renderSettings(); };
+    row.querySelector('.star').onclick=()=>{ m.fav = (m.fav===false); save(); renderSettings(); };
     row.querySelector('.edit').onclick=()=>{ editingSaved = editingSaved===i ? -1 : i; renderSettings(); };
     el.appendChild(row);
     if(editingSaved===i){
@@ -1048,13 +1213,14 @@ function renderSettings(){
           '<label class="muted">Protein (g)<input type="number" id="svPro" value="'+m.pro+'"></label>'+
           '<label class="muted">Fibre (g)<input type="number" id="svFib" value="'+m.fib+'"></label>'+
           '<label class="muted">Added sugar (g)<input type="number" id="svSug" value="'+m.sug+'"></label>'+
+          '<label class="muted">Saturated fat (g)<input type="number" id="svSat" value="'+(m.sat??'')+'"></label>'+
         '</div>'+
         '<div class="grid2"><button class="btn" id="svSave">Save changes</button><button class="btn ghost" id="svCancel">Cancel</button></div>';
       el.appendChild(f);
       f.querySelector('#svSave').onclick=()=>{
         const name=$('svName').value.trim();
         if(!name){ alert('Enter a name.'); return; }
-        state.saved[i]={ name, kcal:Number($('svKcal').value)||0, pro:Number($('svPro').value)||0, fib:Number($('svFib').value)||0, sug:Number($('svSug').value)||0 };
+        state.saved[i]={ name, fav:state.saved[i].fav, kcal:Number($('svKcal').value)||0, pro:Number($('svPro').value)||0, fib:Number($('svFib').value)||0, sug:Number($('svSug').value)||0, sat:Number($('svSat').value)||0 };
         editingSaved=-1; save(); renderSettings();
       };
       f.querySelector('#svCancel').onclick=()=>{ editingSaved=-1; renderSettings(); };
@@ -1128,30 +1294,34 @@ $('fName').oninput=e=>{
   if($('fPro').value==='') $('fPro').value=e2.pro;
   if($('fFib').value==='') $('fFib').value=e2.fib;
   if($('fSug').value==='') $('fSug').value=e2.sug;
+  if($('fSat').value==='') $('fSat').value=e2.sat??'';
 };
 
 function readForm(){
   const name=$('fName').value.trim();
-  const raw={kcal:$('fKcal').value, pro:$('fPro').value, fib:$('fFib').value, sug:$('fSug').value};
+  const raw={kcal:$('fKcal').value, pro:$('fPro').value, fib:$('fFib').value, sug:$('fSug').value, sat:$('fSat').value};
   const guess = lookupEst(name) || fallbackEst(name);
   const out={ name, kcal:0, pro:0, fib:0, sug:0 };
-  ['kcal','pro','fib','sug'].forEach(k=>{
-    if(raw[k]===''){ out[k]=guess[k]; out.est=true; }
+  ['kcal','pro','fib','sug','sat'].forEach(k=>{
+    if(raw[k]===''){ if(guess[k]!==undefined) out[k]=guess[k]; out.est=true; }
     else out[k]=Number(raw[k])||0;
   });
   return out;
 }
-function clearForm(){ ['fName','fKcal','fPro','fFib','fSug'].forEach(id=>$(id).value=''); }
+let favOn=false;
+function paintFav(){ const b=$('favToggle'); b.textContent=(favOn?'★ ':'☆ ')+'Favourite'; b.setAttribute('aria-pressed',String(favOn)); }
+$('favToggle').onclick=()=>{ favOn=!favOn; paintFav(); };
+paintFav();
+function clearForm(){ ['fName','fKcal','fPro','fFib','fSug','fSat','fQty'].forEach(id=>$(id).value=''); favOn=false; paintFav(); }
 
 $('logMeal').onclick=()=>{
   const m=readForm();
   if(!m.name){ alert('Enter a food name.'); return; }
+  const base={name:m.name,kcal:m.kcal,pro:m.pro,fib:m.fib,sug:m.sug,sat:m.sat};
+  if(!state.saved.some(x=>x.name.toLowerCase()===base.name.toLowerCase())) state.saved.push(Object.assign({},base,{fav:false}));
+  const q=Number($('fQty').value)||1;
+  if(q!==1){ m.name=m.name+' ×'+q; ['kcal','pro','fib','sug','sat'].forEach(k=>{ if(m[k]!==undefined) m[k]=Math.round(m[k]*q*10)/10; }); }
   day(currentDate).meals.push(m); save(); clearForm(); render();
-};
-$('saveMeal').onclick=()=>{
-  const m=readForm();
-  if(!m.name){ alert('Enter a food name first.'); return; }
-  state.saved.push(m); save(); clearForm(); render();
 };
 
 $('saveTargets').onclick=()=>{
@@ -1163,7 +1333,8 @@ $('saveTargets').onclick=()=>{
     kcal: Number($('tKcal').value)||state.targets.kcal,
     pro: Number($('tPro').value)||state.targets.pro,
     fib: Number($('tFib').value)||state.targets.fib,
-    sug: Number($('tSug').value)||state.targets.sug
+    sug: Number($('tSug').value)||state.targets.sug,
+    sat: Number($('tSat').value)||state.targets.sat
   };
   const today=todayStr(), log=state.targetLog;
   if(log[log.length-1].from===today) log[log.length-1].t=nt; else log.push({from:today, t:nt});
